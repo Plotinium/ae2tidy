@@ -1,6 +1,7 @@
 {
   "required": true,
   "package": "plotinium.ae2tidy.mixin.ae2",
+  "plugin": "plotinium.ae2tidy.mixin.OnlyWhereItFits",
   "compatibilityLevel": "JAVA_21",
   "client": [
     "PatternAccessTermScreenMixin"

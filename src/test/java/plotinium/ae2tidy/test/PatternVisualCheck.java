@@ -197,6 +197,32 @@ final class PatternVisualCheck {
             VisualCheck.check(name + ": the broken button is back",
                     widget(mc, "gui.ae2tidy.patterns.invalid") != null);
         });
+        // Both providers hold the same Oak Planks pattern: only the one whose provider also matches is a result.
+        STEPS.add(() -> server(mc, player -> ((PatternProviderBlockEntity) player.serverLevel().getBlockEntity(second))
+                .setName("Smeltery")));
+        STEPS.add(() -> { });
+        STEPS.add(() -> {
+            press(mc, "gui.ae2tidy.patterns.exact");
+            search(mc, "smeltery oak");
+        });
+        STEPS.add(() -> {
+            // All the rows, not only the ones that fit in the window: a heading and one row of results.
+            VisualCheck.check(name + ": the same pattern elsewhere is not a result, got " + rows(mc),
+                    patterns(mc).equals(List.of("Oak Planks")) && rows(mc).size() == 2);
+            press(mc, "gui.ae2tidy.patterns.exact");
+            search(mc, "");
+            server(mc, player -> unname((PatternProviderBlockEntity) player.serverLevel().getBlockEntity(second)));
+        });
+        STEPS.add(() -> { });
+    }
+
+    private static void unname(PatternProviderBlockEntity provider) {
+        try {
+            field(provider.getClass(), "customName").set(provider, null);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+        provider.saveChanges();
     }
 
     private static void fill(net.minecraft.server.level.ServerLevel level, BlockPos pos, ItemStack... patterns) {
@@ -228,6 +254,14 @@ final class PatternVisualCheck {
     private static AbstractContainerScreen<?> screen(Minecraft mc) {
         if (mc.screen instanceof AbstractContainerScreen<?> screen) return screen;
         throw new IllegalStateException("no terminal open, but " + mc.screen);
+    }
+
+    private static List<?> rows(Minecraft mc) {
+        try {
+            return (List<?>) field(screen(mc).getClass(), "rows").get(screen(mc));
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static List<PatternSlot> shown(Minecraft mc) {

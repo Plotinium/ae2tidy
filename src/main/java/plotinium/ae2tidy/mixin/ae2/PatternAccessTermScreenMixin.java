@@ -69,7 +69,7 @@ public abstract class PatternAccessTermScreenMixin<C extends PatternAccessTermMe
         boolean words = ClientConfig.wordSearch();
         if (ae2tidy$tools.rebuild(rows, byId.values(), query, true,
                 (provider, stack) -> PatternSearch.matches(
-                        provider.getSearchName() + "\n" + PatternTools.patternText(stack, true), query, words))) {
+                        provider.getSearchName() + "\n" + ae2tidy$tools.patternText(stack, true), query, words))) {
             resetScrollbar();
         }
     }
@@ -89,7 +89,7 @@ public abstract class PatternAccessTermScreenMixin<C extends PatternAccessTermMe
             return original.call(screen, stack, query);
         }
         return !stack.isEmpty() && PatternSearch.matches(
-                provider.getSearchName() + "\n" + PatternTools.patternText(stack, true), query, true);
+                provider.getSearchName() + "\n" + ae2tidy$tools.patternText(stack, true), query, true);
     }
 
     @WrapOperation(method = "refreshList", at = @At(value = "INVOKE",

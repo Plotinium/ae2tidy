@@ -12,7 +12,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.network.chat.Component;
@@ -54,6 +56,12 @@ public abstract class GuiExPatternTerminalMixin<T extends ContainerExPatternTerm
 
     @Unique
     private PatternTools ae2tidy$tools;
+    /**
+     * The stacks that matched, by instance: ExtendedAE's own set counts an equal pattern in another provider too.
+     * Made on first use, as field initialisers of a mixin run before the screen is built.
+     */
+    @Unique
+    private Set<ItemStack> ae2tidy$found;
 
     private GuiExPatternTerminalMixin(T menu, Inventory inventory, Component title, ScreenStyle style) {
         super(menu, inventory, title, style);
@@ -73,6 +81,11 @@ public abstract class GuiExPatternTerminalMixin<T extends ContainerExPatternTerm
         ae2tidy$tools.buttons().forEach(this::addToLeftToolbar);
     }
 
+    @Inject(method = "refreshList", at = @At("HEAD"))
+    private void ae2tidy$forgetMatches(CallbackInfo ci) {
+        ae2tidy$found = Collections.newSetFromMap(new IdentityHashMap<>());
+    }
+
     @Inject(method = "refreshList", at = @At("TAIL"))
     private void ae2tidy$compactRows(CallbackInfo ci) {
         // The locate buttons hang on row numbers: remember whose each one is before the rows move.
@@ -80,7 +93,7 @@ public abstract class GuiExPatternTerminalMixin<T extends ContainerExPatternTerm
         highlightBtns.forEach((row, button) -> buttons.put(ae2tidy$tools.provider(rows.get(row)), button));
         // ExtendedAE has already noted what matches, in the mode it is set to.
         if (!ae2tidy$tools.rebuild(rows, byId.values(), searchField.getValue().trim(), false,
-                (provider, stack) -> matchedStack.contains(stack) || matchedProvider.contains(provider))) {
+                (provider, stack) -> ae2tidy$found.contains(stack) || matchedProvider.contains(provider))) {
             return;
         }
         highlightBtns.clear();
@@ -105,14 +118,20 @@ public abstract class GuiExPatternTerminalMixin<T extends ContainerExPatternTerm
             target = "Lcom/glodblock/github/extendedae/client/gui/GuiExPatternTerminal;itemStackMatchesSearchTerm(Lnet/minecraft/world/item/ItemStack;Ljava/util/List;Z)Z"))
     private boolean ae2tidy$patternWords(GuiExPatternTerminal<?> screen, ItemStack stack, List<String> words,
             boolean outputs, Operation<Boolean> original, @Local PatternContainerRecord provider) {
-        if (!ClientConfig.wordSearch()) {
-            return original.call(screen, stack, words, outputs);
+        boolean matches;
+        if (ClientConfig.wordSearch()) {
+            matches = !stack.isEmpty() && PatternSearch.matches(
+                    provider.getSearchName() + "\n" + ae2tidy$tools.patternText(stack, outputs),
+                    String.join(" ", words), true);
+            // ExtendedAE highlights from its own set, which only its own search fills.
+            if (matches) {
+                matchedStack.add(stack);
+            }
+        } else {
+            matches = original.call(screen, stack, words, outputs);
         }
-        boolean matches = !stack.isEmpty() && PatternSearch.matches(
-                provider.getSearchName() + "\n" + PatternTools.patternText(stack, outputs), String.join(" ", words),
-                true);
         if (matches) {
-            matchedStack.add(stack);
+            ae2tidy$found.add(stack);
         }
         return matches;
     }

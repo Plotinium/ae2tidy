@@ -5,6 +5,7 @@ import appeng.api.implementations.blockentities.PatternContainerGroup;
 import appeng.api.stacks.GenericStack;
 import appeng.client.gui.me.patternaccess.PatternContainerRecord;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -35,9 +36,13 @@ public final class PatternTools {
     private final SideButton invalidButton;
     private final Constructor<?> headerRow;
     private final Constructor<?> slotsRow;
+    private final Method slotsRowProvider;
     private final List<Cell<PatternContainerRecord>> cells = new ArrayList<>();
     private final LinkedHashSet<Long> normalProviders = new LinkedHashSet<>();
+    // Per stack instance (ItemStack has no equals): a slot that changes gets a new one.
     private final Map<ItemStack, Boolean> broken = new WeakHashMap<>();
+    private final Map<ItemStack, String> outputTexts = new WeakHashMap<>();
+    private final Map<ItemStack, String> inputTexts = new WeakHashMap<>();
     private boolean compact;
 
     /** @param screen the class whose nested row records are to be built */
@@ -45,6 +50,8 @@ public final class PatternTools {
         try {
             headerRow = nested(screen, "GroupHeaderRow", PatternContainerGroup.class);
             slotsRow = nested(screen, "SlotsRow", PatternContainerRecord.class, int.class, int.class);
+            slotsRowProvider = slotsRow.getDeclaringClass().getDeclaredMethod("container");
+            slotsRowProvider.setAccessible(true);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Unexpected pattern terminal screen: " + screen, e);
         }
@@ -114,7 +121,11 @@ public final class PatternTools {
     }
 
     /** The names of what a pattern makes, or of the first choice of each thing it takes. */
-    public static String patternText(ItemStack stack, boolean outputs) {
+    public String patternText(ItemStack stack, boolean outputs) {
+        return (outputs ? outputTexts : inputTexts).computeIfAbsent(stack, s -> readText(s, outputs));
+    }
+
+    private static String readText(ItemStack stack, boolean outputs) {
         var pattern = stack.isEmpty() ? null : PatternDetailsHelper.decodePattern(stack, Minecraft.getInstance().level);
         if (pattern == null) {
             return "";
@@ -126,7 +137,10 @@ public final class PatternTools {
             }
         } else {
             for (var input : pattern.getInputs()) {
-                text.append(input.getPossibleInputs()[0].what().getDisplayName().getString()).append('\n');
+                var choices = input == null ? null : input.getPossibleInputs();
+                if (choices != null && choices.length > 0 && choices[0] != null) {
+                    text.append(choices[0].what().getDisplayName().getString()).append('\n');
+                }
             }
         }
         return text.toString();
@@ -209,9 +223,7 @@ public final class PatternTools {
             return null;
         }
         try {
-            var accessor = row.getClass().getDeclaredMethod("container");
-            accessor.setAccessible(true);
-            return (PatternContainerRecord) accessor.invoke(row);
+            return (PatternContainerRecord) slotsRowProvider.invoke(row);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
