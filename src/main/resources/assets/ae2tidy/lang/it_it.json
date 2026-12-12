@@ -26,5 +26,11 @@
   "gui.ae2tidy.remove.tooltip": "Dimentica la voce selezionata",
   "gui.ae2tidy.delay": "Tempo",
   "gui.ae2tidy.delay.tooltip": "Clicca per cambiare: 30 secondi, 1 minuto, 5 minuti",
-  "gui.ae2tidy.add": "Aggiungi"
+  "gui.ae2tidy.add": "Aggiungi",
+  "gui.ae2tidy.patterns.exact": "Ricerca precisa",
+  "gui.ae2tidy.patterns.exact.on": "Attiva: si vedono solo i pattern trovati",
+  "gui.ae2tidy.patterns.exact.off": "Spenta: clicca per vedere solo i pattern trovati",
+  "gui.ae2tidy.patterns.invalid": "Pattern non validi",
+  "gui.ae2tidy.patterns.invalid.on": "Attivo: si vedono solo i pattern che non funzionano più",
+  "gui.ae2tidy.patterns.invalid.off": "Spento: clicca per vedere solo i pattern che non funzionano più"
 }

@@ -14,7 +14,7 @@ class SideButton extends IconButton {
 
     /** The strip in textures/gui/icons.png, in order. */
     enum Glyph {
-        ADD, AFTER_TIME, IMMEDIATELY, SECONDS_30, MINUTE_1, MINUTES_5, NEVER
+        ADD, AFTER_TIME, IMMEDIATELY, SECONDS_30, MINUTE_1, MINUTES_5, NEVER, EXACT, INVALID
     }
 
     private List<Component> tooltip = List.of();
@@ -23,6 +23,7 @@ class SideButton extends IconButton {
     @Nullable
     private Glyph glyph;
     private boolean dimmed;
+    private boolean marked;
     private long refusedAt = -1000;
 
     SideButton(Runnable action) {
@@ -50,6 +51,11 @@ class SideButton extends IconButton {
     /** Greyed out, but still clickable: it has to say no. */
     void setDimmed(boolean dimmed) {
         this.dimmed = dimmed;
+    }
+
+    /** A green line under the icon: the button is switched on. */
+    void mark(boolean on) {
+        this.marked = on;
     }
 
     void refuse() {
@@ -83,6 +89,11 @@ class SideButton extends IconButton {
                 blitter.opacity(0.4f);
             }
             blitter.dest(getX(), y).zOffset(3).blit(g);
+        }
+        if (marked) {
+            g.pose().translate(0, 0, 10);
+            g.fill(getX() + 2, y + 14, getX() + 14, y + 16, 0xFF55DD55);
+            g.pose().translate(0, 0, -10);
         }
         if (refusing) {
             // Over the button, whose background and icon are drawn above the screen.

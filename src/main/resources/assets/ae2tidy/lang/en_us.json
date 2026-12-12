@@ -26,5 +26,11 @@
   "gui.ae2tidy.remove.tooltip": "Forget the selected entry",
   "gui.ae2tidy.delay": "Time",
   "gui.ae2tidy.delay.tooltip": "Click to change: 30 seconds, 1 minute, 5 minutes",
-  "gui.ae2tidy.add": "Add"
+  "gui.ae2tidy.add": "Add",
+  "gui.ae2tidy.patterns.exact": "Exact search",
+  "gui.ae2tidy.patterns.exact.on": "On: only the patterns found are shown",
+  "gui.ae2tidy.patterns.exact.off": "Off: click to show only the patterns found",
+  "gui.ae2tidy.patterns.invalid": "Broken patterns",
+  "gui.ae2tidy.patterns.invalid.on": "On: only patterns that no longer work are shown",
+  "gui.ae2tidy.patterns.invalid.off": "Off: click to show only patterns that no longer work"
 }

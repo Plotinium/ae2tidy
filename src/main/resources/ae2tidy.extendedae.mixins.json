@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "package": "plotinium.ae2tidy.mixin.extendedae",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "GuiExPatternTerminalMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "plugin": "plotinium.ae2tidy.mixin.extendedae.ExtendedAeOnly"
+}

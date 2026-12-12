@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "plotinium.ae2tidy.mixin.ae2",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "PatternAccessTermScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

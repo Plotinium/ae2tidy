@@ -2,6 +2,12 @@ modLoader = "javafml"
 loaderVersion = "[4,)"
 license = "LGPL-3.0-only, assets CC BY-NC-SA 3.0"
 
+[[mixins]]
+config = "ae2tidy.mixins.json"
+
+[[mixins]]
+config = "ae2tidy.extendedae.mixins.json"
+
 [[mods]]
 modId = "ae2tidy"
 version = "0.1.0"
@@ -10,6 +16,7 @@ authors = "Plotinium"
 credits = "Contains code and art adapted from Applied Energistics 2"
 description = '''
 An Applied Energistics 2 addon. The ME Inventory Storage Bus remembers what goes into a chest and only lets those things in.
+It also improves the search of the pattern access terminals.
 '''
 
 [[dependencies.ae2tidy]]

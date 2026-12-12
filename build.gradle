@@ -17,6 +17,7 @@ repositories {
     }
     maven { url = 'https://maven.blamejared.com'; content { includeGroup 'mezz.jei'; includeGroupByRegex 'mezz\\..*'; includeGroupByRegex 'net\\.mezzdev.*' } }
     maven { url = 'https://modmaven.dev'; content { includeGroup 'mekanism' } }
+    maven { url = 'https://cursemaven.com'; content { includeGroup 'curse.maven' } }
 }
 
 def ae2 = ['org.appliedenergistics:appliedenergistics2:19.2.19', 'org.appliedenergistics:guideme:21.1.22']
@@ -24,6 +25,10 @@ def ae2 = ['org.appliedenergistics:appliedenergistics2:19.2.19', 'org.appliedene
 def chemicals = providers.gradleProperty('chemicals').present
 def chemicalMods = ['mekanism:Mekanism:1.21.1-10.7.19.85', 'maven.modrinth:applied-mekanistics:1.6.3']
 def jei = 'mezz.jei:jei-1.21.1-neoforge:19.76.1.482'
+// ExtendedAE 2.2.44 and its library: its pattern terminal gets the same tools as AE2's.
+def extendedAe = ['curse.maven:ex-pattern-provider-892005:9884657', 'maven.modrinth:glodium:1.21-2.2-neoforge']
+// What ExtendedAE needs to start; AE2WTLib also brings the wireless terminals.
+def extendedAeNeeds = ['maven.modrinth:applied-energistics-2-wireless-terminals:19.5.1', 'maven.modrinth:cloth-config:15.0.140+neoforge']
 
 neoForge {
     version = '21.1.266'
@@ -56,10 +61,14 @@ dependencies {
     if (chemicals) chemicalMods.each { runtimeOnly it }
     compileOnly jei
     testCompileOnly jei
+    compileOnly extendedAe[0], extendedAe[1]
+    testCompileOnly extendedAe[0], extendedAe[1]
     // JEI is loaded only by the visual check, never by GameTests or builds.
+    if (project.hasProperty('extendedae')) (extendedAe + extendedAeNeeds).each { runtimeOnly it }
     def asked = gradle.startParameter.taskNames.collect { it.toLowerCase() }
     if (!asked.isEmpty() && asked.every { it.contains('visual') }) {
         runtimeOnly jei
+        (extendedAe + extendedAeNeeds).each { runtimeOnly it }
         // An extra mod jar for the visual check, such as AE2 JEI Integration, which is on no Maven repository.
         def extra = providers.environmentVariable('AE2TIDY_VISUAL_MOD').orNull
         if (extra) runtimeOnly files(extra)

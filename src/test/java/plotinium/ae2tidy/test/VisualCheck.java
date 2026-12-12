@@ -65,6 +65,11 @@ public final class VisualCheck {
         // An inactive window never grabs the real mouse, whose clip is shared across desktops.
         mc.setWindowActive(false);
         if (mc.level == null) {
+            if (t > 0) {
+                check("the world is still open at tick " + t, false);
+                finish(mc);
+                return;
+            }
             if (++boot == 60) {
                 mc.createWorldOpenFlows().createFreshLevel("smoke" + System.currentTimeMillis(),
                         new LevelSettings("smoke", GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
@@ -82,6 +87,14 @@ public final class VisualCheck {
         if (t == 100) shot(mc, "01_world");
         if (t == 105) server(mc, player -> bus.onUseWithoutItem(player, Vec3.ZERO));
         if (t < 140) return;
+        if (t > 610) {
+            if (PatternVisualCheck.tick(mc)) finish(mc);
+            else if (t > 2000) {
+                check("the pattern part finished in time", false);
+                finish(mc);
+            }
+            return;
+        }
         if (t > 700) {
             check("the run finished in time", false);
             finish(mc);
@@ -223,7 +236,6 @@ public final class VisualCheck {
                 shot(mc, "18_jei_excluded");
             }
         }
-        if (t == 610) finish(mc);
     }
 
     private static void finish(Minecraft mc) {
@@ -341,7 +353,7 @@ public final class VisualCheck {
         }
     }
 
-    private static void check(String what, boolean passed) {
+    static void check(String what, boolean passed) {
         LOGGER.info("visual check: {} {}", passed ? "passed" : "FAILED", what);
         ok &= passed;
     }

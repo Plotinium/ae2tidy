@@ -2,7 +2,7 @@
 
 | Script | What it does |
 |---|---|
-| `visual-check.ps1` | Starts a development client that creates its own test world, opens the bus screens, saves screenshots in `build/visual/screenshots` and quits. |
+| `visual-check.ps1` | Starts a development client that creates its own test world, opens the screens of the bus and of the pattern access terminals, saves screenshots in `build/visual/screenshots` and quits. |
 | `visual-leftovers.ps1` | Lists processes a stopped visual check left running. Changes nothing. |
 | `visual-clean.ps1` | Stops those processes. |
 | `hidden.ps1` | Used by `visual-check.ps1`: runs a program on a Windows desktop that is never shown. |
