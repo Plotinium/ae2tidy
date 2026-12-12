@@ -1,6 +1,12 @@
 package plotinium.ae2tidy.test;
 
 import appeng.api.ids.AEComponents;
+import appeng.api.parts.PartHelper;
+import appeng.api.util.AEColor;
+import appeng.core.definitions.AEParts;
+import appeng.parts.storagebus.StorageBusPart;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
 import appeng.core.definitions.AEItems;
@@ -137,9 +143,35 @@ public final class PersistenceTests {
                     h.assertTrue(card.has(Ae2Tidy.EXPORTED_MEMORY.get()), "the card has no memory");
                     MemoryCardItem.clearCard(card);
                     h.assertFalse(card.has(Ae2Tidy.EXPORTED_MEMORY.get()), "clearing the card kept the memory");
-                    h.assertFalse(card.has(AEComponents.EXPORTED_CONFIG_INV), "clearing the card kept the filter");
+                    h.assertFalse(card.has(AEComponents.EXPORTED_SETTINGS), "clearing the card kept AE2 settings");
                 })
                 .thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void memoryCardDoesNotMixExclusionsWithAe2Filters(GameTestHelper h) {
+        var ours = Rig.create(h, 1).bus;
+        var storageBus = ae2StorageBus(h, 1);
+        var otherStorageBus = ae2StorageBus(h, 3);
+        ours.getConfig().setStack(0, new GenericStack(GRAVEL, 1));
+        storageBus.getConfig().setStack(0, new GenericStack(SAND, 1));
+        var ourCard = ours.exportSettings(SettingsFrom.MEMORY_CARD);
+        var ae2Card = storageBus.exportSettings(SettingsFrom.MEMORY_CARD);
+
+        MemoryCardItem.importGenericSettings(otherStorageBus, ae2Card, null);
+        h.assertValueEqual(otherStorageBus.getConfig().getKey(0), SAND, "AE2 to AE2 filter copy");
+        MemoryCardItem.importGenericSettings(storageBus, ourCard, null);
+        h.assertValueEqual(storageBus.getConfig().getKey(0), SAND, "our exclusions became an AE2 filter");
+        MemoryCardItem.importGenericSettings(ours, ae2Card, null);
+        h.assertTrue(ours.isExcluded(GRAVEL), "AE2's card replaced our exclusions");
+        h.assertFalse(ours.isExcluded(SAND), "an AE2 filter became an exclusion");
+        h.succeed();
+    }
+
+    private static StorageBusPart ae2StorageBus(GameTestHelper h, int x) {
+        var pos = h.absolutePos(new BlockPos(x, 1, 4));
+        PartHelper.setPart(h.getLevel(), pos, null, null, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
+        return PartHelper.setPart(h.getLevel(), pos, Direction.UP, null, AEParts.STORAGE_BUS.asItem());
     }
 
     @GameTest(template = "empty", timeoutTicks = 400)
@@ -166,7 +198,6 @@ public final class PersistenceTests {
                     var card = settings.get(Ae2Tidy.EXPORTED_MEMORY.get());
                     h.assertFalse(card.contains("entries"), "a heavy memory went on the card");
                     h.assertValueEqual(card.getInt("forgetDelay"), 30, "delay on the card");
-                    h.assertTrue(settings.get(AEComponents.EXPORTED_CONFIG_INV) != null, "exclusions not copied");
 
                     b.bus.importSettings(SettingsFrom.MEMORY_CARD, settings, null);
                     h.assertTrue(b.bus.getMemory().contains(SAND), "a card without memory wiped b's memory");

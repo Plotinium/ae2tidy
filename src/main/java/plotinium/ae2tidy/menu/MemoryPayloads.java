@@ -129,6 +129,7 @@ public final class MemoryPayloads {
         if (menu == null || payload.key() == null) {
             return;
         }
+        menu.markListUrgent();
         if (payload.add()) {
             menu.getHost().addEntry(payload.key());
         } else {

@@ -154,7 +154,7 @@ public final class MenuPlayerTests {
                     h.assertTrue(r.bus.onUseItemOn(card, player, InteractionHand.MAIN_HAND, Vec3.ZERO), "not used");
                     var saved = card.get(Ae2Tidy.EXPORTED_MEMORY.get());
                     h.assertTrue(saved != null && !saved.contains("entries"), "the heavy memory went on the card");
-                    h.assertTrue(card.get(appeng.api.ids.AEComponents.EXPORTED_CONFIG_INV) != null, "no exclusions");
+                    h.assertTrue(saved.contains("excluded"), "no exclusions on the card");
                 })
                 .thenSucceed();
     }

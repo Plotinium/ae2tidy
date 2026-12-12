@@ -43,6 +43,7 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
     private static final String ACTION_FORGET_DELAY = "forgetDelay";
     /** Most bytes of keys in one part of the accepted list sent to the client. */
     private static final int LIST_CHUNK_BYTES = 256 * 1024;
+    private static final int LIST_RESEND_TICKS = 10;
 
     @GuiSync(3)
     public AccessRestriction rwMode = AccessRestriction.READ_WRITE;
@@ -64,6 +65,8 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
 
     /** Server: the memory version last sent to this player. */
     private int sentMemoryVersion = -1;
+    private int ticksSinceListSent;
+    private boolean listUrgent;
     /** Client: the accepted list, and the parts of it still arriving. */
     private List<BusMemory.View> memoryEntries = List.of();
     @Nullable
@@ -98,9 +101,14 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
         if (isServerSide()) {
             readHost();
             var memory = getHost().getMemory();
-            // The list goes to the player when the screen opens and when it changes, never otherwise.
-            if (memory.version() != sentMemoryVersion && getPlayer() instanceof ServerPlayer player) {
+            // The list goes to the player when the screen opens and when it changes, never otherwise; changes from
+            // the chest at most once per LIST_RESEND_TICKS, the player's own actions at once.
+            ticksSinceListSent++;
+            boolean due = sentMemoryVersion == -1 || listUrgent || ticksSinceListSent >= LIST_RESEND_TICKS;
+            if (memory.version() != sentMemoryVersion && due && getPlayer() instanceof ServerPlayer player) {
                 sentMemoryVersion = memory.version();
+                ticksSinceListSent = 0;
+                listUrgent = false;
                 for (var payload : MemoryPayloads.MemoryList.split(containerId, memory.views(),
                         player.registryAccess(), LIST_CHUNK_BYTES)) {
                     PacketDistributor.sendToPlayer(player, payload);
@@ -120,18 +128,15 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
         this.maxEntries = Ae2TidyConfig.maxEntries();
         this.connectedTo = part.isConnected() ? part.getConnectedToDescription() : null;
         this.absentCount = part.getAbsentCount();
-        this.excludedCounts = countExcluded(part);
+        var counts = part.getExcludedCounts();
+        if (!counts.equals(excludedCounts.counts())) {
+            this.excludedCounts = new ExcludedCounts(counts);
+        }
     }
 
-    private ExcludedCounts countExcluded(InventoryBusPart part) {
-        var counts = new ArrayList<Long>();
-        int slots = 18 + getUpgrades().getInstalledUpgrades(AEItems.CAPACITY_CARD) * 9;
-        var config = part.getConfig();
-        for (int i = 0; i < config.size() && i < slots; i++) {
-            var key = config.getKey(i);
-            counts.add(key == null ? 0L : part.getAmountInChest(key));
-        }
-        return new ExcludedCounts(counts);
+    /** Server: the player acted on the list, send the change without waiting. */
+    void markListUrgent() {
+        listUrgent = true;
     }
 
     void receiveMemoryList(MemoryPayloads.MemoryList payload) {
@@ -206,6 +211,7 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
             sendClientAction(ACTION_PRUNE);
         } else if (stillValid(getPlayer())) {
             getHost().prune();
+            markListUrgent();
         }
     }
 
@@ -227,6 +233,7 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
             sendClientAction(ACTION_CONFIRM_IMMEDIATELY);
         } else if (stillValid(getPlayer())) {
             getHost().confirmForgetImmediately();
+            markListUrgent();
         }
     }
 

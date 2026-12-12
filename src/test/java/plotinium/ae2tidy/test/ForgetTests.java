@@ -163,7 +163,10 @@ public final class ForgetTests {
                 .thenExecute(() -> {
                     h.assertTrue(b.bus.getMemory().contains(DIRT), "held dirt forgotten");
                     h.assertTrue(b.bus.setForgetMode(ForgetMode.AFTER_TIME), "mode change refused");
-                    h.assertFalse(b.bus.getMemory().isHeld(DIRT), "a mode change did not release dirt");
+                    h.assertTrue(b.bus.getMemory().isHeld(DIRT), "a mode change released dirt");
+                    h.assertFalse(b.bus.setForgetMode(ForgetMode.IMMEDIATELY), "switched with held dirt");
+                    b.bus.confirmForgetImmediately();
+                    h.assertFalse(b.bus.getMemory().contains(DIRT), "confirming kept held dirt");
                 })
                 .thenSucceed();
     }

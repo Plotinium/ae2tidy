@@ -8,8 +8,10 @@
  */
 package plotinium.ae2tidy.part;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -45,7 +47,6 @@ import appeng.api.util.IConfigManagerBuilder;
 import appeng.core.AppEng;
 import appeng.core.definitions.AEItems;
 import appeng.core.settings.TickRates;
-import appeng.helpers.IConfigInvHost;
 import appeng.helpers.IPriorityHost;
 import appeng.me.storage.CompositeStorage;
 import appeng.me.storage.ITickingMonitor;
@@ -79,7 +80,7 @@ import plotinium.ae2tidy.Ae2TidyConfig;
 import plotinium.ae2tidy.menu.InventoryBusMenu;
 
 public class InventoryBusPart extends UpgradeablePart
-        implements IGridTickable, IStorageProvider, IPriorityHost, IConfigInvHost {
+        implements IGridTickable, IStorageProvider, IPriorityHost {
 
     public static final ResourceLocation MODEL_BASE = Ae2Tidy.id("part/inventory_bus_base");
     private static final IPartModel MODELS_OFF = new PartModel(MODEL_BASE, AppEng.makeId("part/storage_bus_off"));
@@ -122,6 +123,7 @@ public class InventoryBusPart extends UpgradeablePart
     private boolean holdAbsentOnNextScan = true;
     private boolean connected;
     private final KeyCounter inChest = new KeyCounter();
+    private List<Long> excludedCounts = List.of();
 
     // Stored as a field because it will be stored in a WeakReference by the capability invalidation system.
     private final ICapabilityInvalidationListener capabilityListener = () -> {
@@ -207,6 +209,7 @@ public class InventoryBusPart extends UpgradeablePart
         }
         this.excluded = keys;
         memory.removeIf(this::isExcluded);
+        countExcluded();
     }
 
     public boolean isExcluded(AEKey what) {
@@ -252,6 +255,7 @@ public class InventoryBusPart extends UpgradeablePart
         }
         var card = new CompoundTag();
         memory.writeSettings(card);
+        config.writeToChildTag(card, "excluded", getLevel().registryAccess());
         var entries = memory.writeEntries(getLevel().registryAccess(), false);
         // An item's data goes to every client that sees it: a heavy list stays off the card.
         if (entries.sizeInBytes() <= CARD_MEMORY_LIMIT) {
@@ -270,7 +274,9 @@ public class InventoryBusPart extends UpgradeablePart
             return;
         }
         memory.readSettings(card);
-        memory.releaseHeld();
+        if (card.contains("excluded")) {
+            config.readFromChildTag(card, "excluded", getLevel().registryAccess());
+        }
         applyExclusions();
         if (card.contains("entries", Tag.TAG_LIST)) {
             var registries = getLevel().registryAccess();
@@ -388,6 +394,7 @@ public class InventoryBusPart extends UpgradeablePart
                 connected = false;
                 memory.markDisconnected();
                 inChest.clear();
+                countExcluded();
             }
             holdAbsentOnNextScan = true;
             return;
@@ -403,14 +410,17 @@ public class InventoryBusPart extends UpgradeablePart
         int maxEntries = Ae2TidyConfig.maxEntries();
         int maxBytes = Ae2TidyConfig.maxBytes();
         int before = memory.version();
-        for (var entry : inChest) {
-            if (!isExcluded(entry.getKey())) {
-                memory.learn(entry.getKey(), fuzzy, registries, maxEntries, maxBytes);
+        // A full list learns nothing: skipping here spares a lookup per key of a big network every scan.
+        for (var it = inChest.iterator(); memory.size() < maxEntries && it.hasNext();) {
+            var key = it.next().getKey();
+            if (!isExcluded(key)) {
+                memory.learn(key, fuzzy, registries, maxEntries, maxBytes);
             }
         }
         boolean changed = memory.version() != before;
         changed |= memory.scan(inChest.keySet(), fuzzy, holdAbsentOnNextScan, elapsed);
         holdAbsentOnNextScan = false;
+        countExcluded();
         if (changed) {
             getHost().markForSave();
         }
@@ -441,8 +451,8 @@ public class InventoryBusPart extends UpgradeablePart
                 return false;
             }
         }
+        // Held entries stay held: only the confirmed switch to forget immediately removes them.
         memory.setMode(mode);
-        memory.releaseHeld();
         getHost().markForSave();
         return true;
     }
@@ -517,6 +527,31 @@ public class InventoryBusPart extends UpgradeablePart
 
     public boolean isMemoryFull() {
         return memory.isFull(Ae2TidyConfig.maxEntries());
+    }
+
+    /** For each excluded slot in use, how much of it is in the chest. Counted at each scan of the chest. */
+    public List<Long> getExcludedCounts() {
+        return excludedCounts;
+    }
+
+    private void countExcluded() {
+        Map<AEKey, Long> fuzzySums = new HashMap<>();
+        if (fuzzy && !excluded.isEmpty()) {
+            for (var e : inChest) {
+                var d = e.getKey().dropSecondary();
+                if (excluded.contains(d)) {
+                    fuzzySums.merge(d, e.getLongValue(), Long::sum);
+                }
+            }
+        }
+        var counts = new ArrayList<Long>();
+        var slotsToUse = 18 + getInstalledUpgrades(AEItems.CAPACITY_CARD) * 9;
+        for (var x = 0; x < config.size() && x < slotsToUse; x++) {
+            var key = config.getKey(x);
+            long n = key == null ? 0 : fuzzy ? fuzzySums.getOrDefault(key.dropSecondary(), 0L) : inChest.get(key);
+            counts.add(n);
+        }
+        this.excludedCounts = List.copyOf(counts);
     }
 
     /** How much of a key is in the chest, every variant with the fuzzy card. Known only while connected. */
@@ -667,7 +702,10 @@ public class InventoryBusPart extends UpgradeablePart
         remountStorage();
     }
 
-    @Override
+    /**
+     * The excluded slots. Not an AE2 config inventory host on purpose: AE2's memory card would copy them to and from
+     * AE2's storage buses, where the same slots are a whitelist. They travel in this mod's own card data.
+     */
     public ConfigInventory getConfig() {
         return this.config;
     }

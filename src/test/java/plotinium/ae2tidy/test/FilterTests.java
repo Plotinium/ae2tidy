@@ -185,6 +185,8 @@ public final class FilterTests {
         h.assertFalse(m.isFull(3), "full below the cap");
         h.assertValueEqual(m.add(SAND, reg, 2, 1 << 20), BusMemory.AddResult.FULL, "over the entry cap");
         h.assertTrue(m.isFull(2), "not full at the cap");
+        // Full by count: a new key is refused without measuring it (a big network would be measured every scan).
+        h.assertValueEqual(m.add(new UnsavableKey(), reg, 2, 1 << 20), BusMemory.AddResult.FULL, "unmeasured key");
         m.remove(DIRT);
         h.assertValueEqual(m.add(SAND, reg, 2, 1 << 20), BusMemory.AddResult.ADDED, "after a removal");
 

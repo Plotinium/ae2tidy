@@ -126,8 +126,13 @@ public final class BusMemory {
         if (entries.containsKey(key)) {
             return AddResult.KNOWN;
         }
+        // The count first: measuring a key serialises it.
+        if (entries.size() >= maxEntries) {
+            rejected = true;
+            return AddResult.FULL;
+        }
         int bytes = sizeOf(key, registries);
-        if (entries.size() >= maxEntries || totalBytes + bytes > maxBytes) {
+        if (totalBytes + bytes > maxBytes) {
             rejected = true;
             return AddResult.FULL;
         }
@@ -298,8 +303,9 @@ public final class BusMemory {
     }
 
     /**
-     * Reads entries written by {@link #writeEntries}. Keys that cannot be read (a removed mod, corrupt data) are
-     * skipped and the rest is kept. No cap applies: saved entries are never dropped on load.
+     * Reads entries written by {@link #writeEntries}. A key AE2 cannot read (a removed mod, corrupt data) comes back
+     * as AE2's missing content, which saves the original data back unchanged; an entry with no key is skipped. No cap
+     * applies: saved entries are never dropped on load.
      */
     public void readEntries(ListTag list, HolderLookup.Provider registries) {
         clear();
