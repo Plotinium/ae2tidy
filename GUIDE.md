@@ -47,13 +47,14 @@ Integration mod, as with AE2's own storage bus.
 
 - **Capacity card** (up to 5): more excluded slots.
 - **Fuzzy card**: one entry per item, whatever its damage, enchantments or other data. This also joins all
-  potions, enchanted books and filled backpacks of one kind, in both lists.
+  potions, enchanted books and filled backpacks of one kind, in both lists. Installing it merges the entries
+  already in the accepted list; removing it does not split them again.
 
 There is no inverter card.
 
 ## Other settings
 
-- **Access mode** and **priority** work as on a storage bus. The priority starts at 10, above the drives.
+- **Access mode** and **priority** work as on a storage bus. The priority starts at 0.
 - **Memory card**: copies both lists and the settings. A very large accepted list does not fit on the card; you
   are told, and the rest is still copied.
 - Breaking the bus loses its accepted list.

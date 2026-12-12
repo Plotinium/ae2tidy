@@ -2,7 +2,6 @@ package plotinium.ae2tidy.part;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,7 +9,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
+import appeng.core.definitions.AEItems;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -18,8 +19,8 @@ import net.minecraft.nbt.Tag;
 
 /**
  * The accepted list of a bus: the keys it lets into the chest, with the state used to forget them. Keys are stored
- * as given; with the fuzzy card the bus gives them without their secondary data (one entry per item or fluid), and
- * the fuzzy index lets exact entries learned before the card was installed match every variant too.
+ * as given; with the fuzzy card every entry is a base key, without its secondary data (one entry per item or fluid):
+ * see {@link #group}.
  */
 public final class BusMemory {
 
@@ -46,7 +47,6 @@ public final class BusMemory {
     }
 
     private final LinkedHashMap<AEKey, Entry> entries = new LinkedHashMap<>();
-    private final Map<AEKey, Integer> fuzzyIndex = new HashMap<>();
     private long totalBytes;
     /** An add was refused for the caps since the last removal. */
     private boolean rejected;
@@ -108,9 +108,16 @@ public final class BusMemory {
         return e != null && e.present;
     }
 
+    /** The key an entry is stored as: with the fuzzy card, the base key, except AE2's missing content. */
+    private static AEKey grouped(AEKey key, boolean fuzzy) {
+        // Missing content keeps the unreadable saved data in its secondary data: dropping it would destroy it.
+        return fuzzy && !(key instanceof AEItemKey item && item.is(AEItems.MISSING_CONTENT)) ? key.dropSecondary()
+                : key;
+    }
+
     /** Whether the bus lets this key in. */
     public boolean accepts(AEKey what, boolean fuzzy) {
-        return fuzzy ? fuzzyIndex.containsKey(what.dropSecondary()) : entries.containsKey(what);
+        return entries.containsKey(grouped(what, fuzzy));
     }
 
     /** Adds a key learned from the chest: with the fuzzy card, as one entry per item or fluid. */
@@ -119,7 +126,42 @@ public final class BusMemory {
         if (accepts(what, fuzzy)) {
             return AddResult.KNOWN;
         }
-        return add(fuzzy ? what.dropSecondary() : what, registries, maxEntries, maxBytes);
+        return add(grouped(what, fuzzy), registries, maxEntries, maxBytes);
+    }
+
+    /**
+     * For the fuzzy card: merges the variants of each item or fluid into one entry, its base key, which is then
+     * present if any variant was, held if any was, and absent for the shortest time. Variants are not restored when the
+     * card is removed.
+     */
+    public void group(HolderLookup.Provider registries) {
+        if (entries.keySet().stream().allMatch(k -> grouped(k, true).equals(k))) {
+            return;
+        }
+        var old = new ArrayList<>(entries.entrySet());
+        entries.clear();
+        totalBytes = 0;
+        for (var me : old) {
+            var key = grouped(me.getKey(), true);
+            var e = me.getValue();
+            var into = entries.get(key);
+            if (into == null) {
+                into = key.equals(me.getKey()) ? e : new Entry(sizeOf(key, registries));
+                if (into != e) {
+                    into.present = e.present;
+                    into.held = e.held;
+                    into.absentTicks = e.absentTicks;
+                }
+                entries.put(key, into);
+                totalBytes += into.bytes;
+            } else {
+                into.present |= e.present;
+                into.held |= e.held;
+                into.absentTicks = Math.min(into.absentTicks, e.absentTicks);
+            }
+        }
+        rejected = false;
+        version++;
     }
 
     public AddResult add(AEKey key, HolderLookup.Provider registries, int maxEntries, long maxBytes) {
@@ -142,7 +184,6 @@ public final class BusMemory {
 
     private void put(AEKey key, Entry entry) {
         entries.put(key, entry);
-        fuzzyIndex.merge(key.dropSecondary(), 1, Integer::sum);
         totalBytes += entry.bytes;
         version++;
     }
@@ -152,12 +193,11 @@ public final class BusMemory {
         if (e == null) {
             return false;
         }
-        forget(key, e);
+        forget(e);
         return true;
     }
 
-    private void forget(AEKey key, Entry e) {
-        fuzzyIndex.computeIfPresent(key.dropSecondary(), (k, n) -> n > 1 ? n - 1 : null);
+    private void forget(Entry e) {
         totalBytes -= e.bytes;
         rejected = false;
         version++;
@@ -169,7 +209,7 @@ public final class BusMemory {
             var me = it.next();
             if (test.test(me.getKey())) {
                 it.remove();
-                forget(me.getKey(), me.getValue());
+                forget(me.getValue());
                 removed++;
             }
         }
@@ -223,7 +263,7 @@ public final class BusMemory {
         if (fuzzy) {
             dropped = new java.util.HashSet<>();
             for (var k : inChest) {
-                dropped.add(k.dropSecondary());
+                dropped.add(grouped(k, true));
             }
         }
         boolean changed = false;
@@ -231,7 +271,7 @@ public final class BusMemory {
         for (Iterator<Map.Entry<AEKey, Entry>> it = entries.entrySet().iterator(); it.hasNext();) {
             var me = it.next();
             var e = me.getValue();
-            boolean present = fuzzy ? dropped.contains(me.getKey().dropSecondary()) : inChest.contains(me.getKey());
+            boolean present = fuzzy ? dropped.contains(me.getKey()) : inChest.contains(me.getKey());
             if (present != e.present) {
                 e.present = present;
                 version++;
@@ -258,7 +298,7 @@ public final class BusMemory {
                 }
             }
             it.remove();
-            forget(me.getKey(), e);
+            forget(e);
             changed = true;
         }
         return changed;

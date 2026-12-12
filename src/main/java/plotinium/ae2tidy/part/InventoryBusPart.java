@@ -88,8 +88,8 @@ public class InventoryBusPart extends UpgradeablePart
     private static final IPartModel MODELS_HAS_CHANNEL = new PartModel(MODEL_BASE,
             AppEng.makeId("part/storage_bus_has_channel"));
 
-    /** Higher than the drives' default of 0, so that accepted things go to the chest first. */
-    public static final int DEFAULT_PRIORITY = 10;
+    /** As on AE2's storage bus. */
+    public static final int DEFAULT_PRIORITY = 0;
 
     /** The excluded keys, set by hand only. */
     private final ConfigInventory config = ConfigInventory.configTypes(63).changeListener(this::onConfigurationChanged)
@@ -187,7 +187,7 @@ public class InventoryBusPart extends UpgradeablePart
     }
 
     protected void onConfigurationChanged() {
-        applyExclusions();
+        applyExclusions(getLevel() == null ? null : getLevel().registryAccess());
         if (getMainNode().isReady()) {
             updateTarget(true);
         }
@@ -196,9 +196,15 @@ public class InventoryBusPart extends UpgradeablePart
         }
     }
 
-    /** Reads the excluded slots in use and removes what they exclude from the memory. */
-    private void applyExclusions() {
+    /**
+     * Reads the excluded slots in use and removes what they exclude from the memory. With the fuzzy card, groups the
+     * memory; without registries (while loading) it is grouped by the load itself.
+     */
+    private void applyExclusions(@Nullable HolderLookup.Provider registries) {
         this.fuzzy = isUpgradedWith(AEItems.FUZZY_CARD);
+        if (fuzzy && registries != null) {
+            memory.group(registries);
+        }
         var keys = new HashSet<AEKey>();
         var slotsToUse = 18 + getInstalledUpgrades(AEItems.CAPACITY_CARD) * 9;
         for (var x = 0; x < config.size() && x < slotsToUse; x++) {
@@ -233,7 +239,7 @@ public class InventoryBusPart extends UpgradeablePart
         var saved = data.getCompound("memory");
         memory.readSettings(saved);
         memory.readEntries(saved.getList("entries", Tag.TAG_COMPOUND), registries);
-        applyExclusions();
+        applyExclusions(registries);
     }
 
     @Override
@@ -277,7 +283,7 @@ public class InventoryBusPart extends UpgradeablePart
         if (card.contains("excluded")) {
             config.readFromChildTag(card, "excluded", getLevel().registryAccess());
         }
-        applyExclusions();
+        applyExclusions(getLevel().registryAccess());
         if (card.contains("entries", Tag.TAG_LIST)) {
             var registries = getLevel().registryAccess();
             memory.clear();
@@ -286,7 +292,7 @@ public class InventoryBusPart extends UpgradeablePart
                 if (isExcluded(key) || !handlesKeyType(key.getType())) {
                     continue;
                 }
-                if (memory.add(key, registries, Ae2TidyConfig.maxEntries(),
+                if (memory.learn(key, fuzzy, registries, Ae2TidyConfig.maxEntries(),
                         Ae2TidyConfig.maxBytes()) == BusMemory.AddResult.FULL) {
                     skipped++;
                 }

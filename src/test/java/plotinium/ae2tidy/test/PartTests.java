@@ -23,7 +23,7 @@ public final class PartTests {
         InventoryBusPart bus = PartHelper.setPart(h.getLevel(), pos, Direction.NORTH, null,
                 Ae2Tidy.INVENTORY_BUS.get());
         h.assertTrue(bus != null, "the bus was not placed");
-        h.assertValueEqual(bus.getPriority(), InventoryBusPart.DEFAULT_PRIORITY, "priority");
+        h.assertValueEqual(bus.getPriority(), 0, "priority, as on AE2's storage bus");
         h.assertValueEqual(bus.getUpgrades().size(), 6, "card slots");
         h.assertValueEqual(Upgrades.getMaxInstallable(AEItems.CAPACITY_CARD, Ae2Tidy.INVENTORY_BUS), 5, "capacity");
         h.assertValueEqual(Upgrades.getMaxInstallable(AEItems.FUZZY_CARD, Ae2Tidy.INVENTORY_BUS), 1, "fuzzy");

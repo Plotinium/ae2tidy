@@ -94,10 +94,11 @@ public final class FilterTests {
                 })
                 .thenWaitUntil(() -> h.assertTrue(r.bus.getMemory().contains(STONE), "stone not learned"))
                 .thenExecute(() -> {
-                    // The worn entry already stands for every sword: no second sword entry.
-                    h.assertValueEqual(r.bus.getMemory().size(), 2, "entries (worn sword and stone)");
+                    // Installing the card turned the worn entry into the plain sword: no second sword entry.
+                    h.assertValueEqual(r.bus.getMemory().size(), 2, "entries (sword and stone)");
+                    h.assertTrue(r.bus.getMemory().contains(freshKey), "the worn entry was not grouped");
                     r.bus.getConfig().setStack(0, new GenericStack(freshKey, 1));
-                    h.assertFalse(r.bus.getMemory().contains(wornKey), "fuzzy exclusion left the worn sword");
+                    h.assertFalse(r.bus.getMemory().contains(freshKey), "fuzzy exclusion left the sword");
                     h.assertValueEqual(r.visible(wornKey), 0L, "worn sword visible after a fuzzy exclusion");
                     h.assertValueEqual(r.visible(STONE), 1L, "stone visible");
                     h.assertValueEqual(r.bus.getAmountInChest(freshKey), 3L, "swords counted by the exclusion");

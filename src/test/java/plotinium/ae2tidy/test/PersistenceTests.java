@@ -23,6 +23,7 @@ import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import plotinium.ae2tidy.Ae2Tidy;
+import plotinium.ae2tidy.part.BusMemory;
 import plotinium.ae2tidy.part.ForgetMode;
 import plotinium.ae2tidy.part.InventoryBusPart;
 
@@ -144,6 +145,78 @@ public final class PersistenceTests {
                     MemoryCardItem.clearCard(card);
                     h.assertFalse(card.has(Ae2Tidy.EXPORTED_MEMORY.get()), "clearing the card kept the memory");
                     h.assertFalse(card.has(AEComponents.EXPORTED_SETTINGS), "clearing the card kept AE2 settings");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void fuzzyCardGroupsTheVariantsAlreadyAcceptedButNotMissingContent(GameTestHelper h) {
+        var plain = Rig.create(h, 1);
+        var fuzzy = Rig.create(h, 3);
+        var reg = h.getLevel().registryAccess();
+        var worn = new ItemStack(Items.IRON_SWORD);
+        worn.setDamageValue(10);
+        var worse = new ItemStack(Items.IRON_SWORD);
+        worse.setDamageValue(100);
+        var sword = Rig.key(Items.IRON_SWORD);
+        h.startSequence()
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    for (var r : new Rig[] { plain, fuzzy }) {
+                        r.putInChest(worn.copy());
+                        r.putInChest(worse.copy());
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(plain.bus.getMemory().size(), 2, "plain: two variants");
+                    h.assertValueEqual(fuzzy.bus.getMemory().size(), 2, "fuzzy: two variants before the card");
+                })
+                .thenExecute(() -> {
+                    fuzzy.bus.getUpgrades().addItems(AEItems.FUZZY_CARD.stack());
+                    var m = fuzzy.bus.getMemory();
+                    h.assertValueEqual(m.size(), 1, "variants not grouped by the card");
+                    h.assertTrue(m.contains(sword) && m.isPresent(sword), "no present plain sword");
+                    h.assertValueEqual(m.views().size(), 1, "the screen shows the variants");
+                    h.assertValueEqual(m.bytes(), (long) BusMemory.sizeOf(sword, reg), "bytes after grouping");
+                    h.assertValueEqual(plain.bus.getMemory().size(), 2, "the bus without the card grouped");
+
+                    // Paste from a memory card into a bus with the card.
+                    var card = plain.bus.exportSettings(SettingsFrom.MEMORY_CARD);
+                    h.assertValueEqual(card.get(Ae2Tidy.EXPORTED_MEMORY.get()).getList("entries", Tag.TAG_COMPOUND)
+                            .size(), 2, "variants on the card");
+                    fuzzy.bus.importSettings(SettingsFrom.MEMORY_CARD, card, null);
+                    h.assertValueEqual(m.size(), 1, "pasted variants not grouped");
+                    h.assertTrue(m.contains(sword), "no pasted plain sword");
+
+                    // Load: the variants of the bus without the card, one held, and two unreadable keys, saved
+                    // with the card.
+                    var source = new CompoundTag();
+                    plain.bus.writeToNBT(source, reg);
+                    var entries = source.getCompound("memory").getList("entries", Tag.TAG_COMPOUND);
+                    entries.getCompound(0).putBoolean("h", true);
+                    for (int i = 0; i < 2; i++) {
+                        var removedMod = entries.getCompound(i).copy();
+                        removedMod.getCompound("k").putString("id", "nomod:nothing");
+                        removedMod.remove("h");
+                        entries.add(removedMod);
+                    }
+                    var saved = new CompoundTag();
+                    fuzzy.bus.writeToNBT(saved, reg);
+                    saved.put("memory", source.getCompound("memory"));
+                    plain.bus.readFromNBT(saved, reg);
+                    var l = plain.bus.getMemory();
+                    h.assertTrue(plain.bus.isFuzzy(), "the card was not loaded");
+                    h.assertValueEqual(l.size(), 3, "entries after loading (sword and two unreadable keys)");
+                    h.assertTrue(l.contains(sword) && l.isHeld(sword), "the loaded sword is not held");
+                    long bytes = 0;
+                    for (var v : l.views()) {
+                        bytes += BusMemory.sizeOf(v.key(), reg);
+                    }
+                    h.assertValueEqual(l.bytes(), bytes, "bytes after loading");
+                    var again = new CompoundTag();
+                    plain.bus.writeToNBT(again, reg);
+                    var text = again.getCompound("memory").toString();
+                    h.assertTrue(text.contains("nomod:nothing"), "unreadable keys lost");
                 })
                 .thenSucceed();
     }
