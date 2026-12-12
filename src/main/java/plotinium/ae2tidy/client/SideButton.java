@@ -14,7 +14,7 @@ class SideButton extends IconButton {
 
     /** The strip in textures/gui/icons.png, in order. */
     enum Glyph {
-        ADD, AFTER_TIME, IMMEDIATELY, SECONDS_30, MINUTE_1, MINUTES_5
+        ADD, AFTER_TIME, IMMEDIATELY, SECONDS_30, MINUTE_1, MINUTES_5, NEVER
     }
 
     private List<Component> tooltip = List.of();
