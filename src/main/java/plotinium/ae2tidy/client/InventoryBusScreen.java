@@ -58,6 +58,9 @@ public class InventoryBusScreen extends UpgradeableScreen<InventoryBusMenu> {
     private final SideButton remove;
     private final SideButton prune;
 
+    /** The tab last shown, to come back to it from AE2's priority screen, which opens a new menu. */
+    private static boolean lastExcluded;
+
     private boolean excluded;
     @Nullable
     private AEKey selected;
@@ -65,6 +68,7 @@ public class InventoryBusScreen extends UpgradeableScreen<InventoryBusMenu> {
     public InventoryBusScreen(InventoryBusMenu menu, Inventory playerInventory, Component title, ScreenStyle style) {
         super(menu, playerInventory, title, style);
         widgets.addOpenPriorityButton();
+        this.excluded = menu.isReturnedFromSubScreen() && lastExcluded;
         this.rwMode = new ServerSettingToggleButton<>(Settings.ACCESS, AccessRestriction.READ_WRITE);
         addToLeftToolbar(this.rwMode);
         this.scrollbar = widgets.addScrollBar("scrollbar", Scrollbar.SMALL);
@@ -118,6 +122,7 @@ public class InventoryBusScreen extends UpgradeableScreen<InventoryBusMenu> {
 
     public void showExcluded(boolean show) {
         this.excluded = show;
+        lastExcluded = show;
     }
 
     private void cycleDelay() {
