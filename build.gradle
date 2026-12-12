@@ -58,7 +58,12 @@ dependencies {
     testCompileOnly jei
     // JEI is loaded only by the visual check, never by GameTests or builds.
     def asked = gradle.startParameter.taskNames.collect { it.toLowerCase() }
-    if (!asked.isEmpty() && asked.every { it.contains('visual') }) runtimeOnly jei
+    if (!asked.isEmpty() && asked.every { it.contains('visual') }) {
+        runtimeOnly jei
+        // An extra mod jar for the visual check, such as AE2 JEI Integration, which is on no Maven repository.
+        def extra = providers.environmentVariable('AE2TIDY_VISUAL_MOD').orNull
+        if (extra) runtimeOnly files(extra)
+    }
 }
 
 // The test source set holds GameTests only (run with runGameTestServer), no JUnit tests.
@@ -70,6 +75,8 @@ else sourceSets.test.java.exclude '**/Chemical*Tests.java'
 
 tasks.register('prepareVisualCheck') {
     def dir = project.file('build/visual')
+    // A resource pack to check the screens with, such as a dark theme for AE2: path to its zip.
+    def pack = providers.environmentVariable('AE2TIDY_VISUAL_PACK').orNull
     doLast {
         ['saves', 'screenshots', 'logs'].each { new File(dir, it).deleteDir() }
         dir.mkdirs()
@@ -77,6 +84,13 @@ tasks.register('prepareVisualCheck') {
                 'onboardAccessibility:false', 'lang:en_us', 'tutorialStep:none', 'pauseOnLostFocus:false',
                 'guiScale:2', 'fullscreen:false', 'narrator:0', 'soundCategory_master:0.0', 'joinedFirstServer:true',
                 'skipMultiplayerWarning:true'].join('\n') + '\n'
+        new File(dir, 'resourcepacks').deleteDir()
+        if (pack) {
+            def zip = new File(pack)
+            new File(dir, 'resourcepacks').mkdirs()
+            new File(dir, 'resourcepacks/' + zip.name).bytes = zip.bytes
+            new File(dir, 'options.txt') << 'resourcePacks:["vanilla","mod_resources","file/' + zip.name + '"]\n'
+        }
     }
 }
 tasks.register('visualCheck') {

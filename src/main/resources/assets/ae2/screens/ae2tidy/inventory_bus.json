@@ -18,9 +18,24 @@
       "left": 8,
       "top": 29,
       "grid": "BREAK_AFTER_9COLS"
+    },
+    "AE2TIDY_MEMORY": {
+      "left": 8,
+      "top": 29,
+      "grid": "BREAK_AFTER_9COLS"
     }
   },
-  "text": {},
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "gui.ae2tidy.tab.accepted"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    }
+  },
   "widgets": {
     "openPriority": {
       "left": 152,
@@ -29,9 +44,9 @@
       "height": 20
     },
     "scrollbar": {
-      "left": 158,
+      "left": 170,
       "top": 29,
-      "height": 90
+      "height": 124
     }
   }
 }

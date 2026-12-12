@@ -10,10 +10,12 @@ import mezz.jei.api.constants.VanillaTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.item.Item;
@@ -30,10 +32,12 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.lwjgl.glfw.GLFW;
 import plotinium.ae2tidy.Ae2Tidy;
+import plotinium.ae2tidy.client.ConfirmForgetScreen;
 import plotinium.ae2tidy.client.InventoryBusScreen;
 import plotinium.ae2tidy.client.jei.Ae2TidyJeiPlugin;
 import plotinium.ae2tidy.menu.InventoryBusMenu;
@@ -83,6 +87,15 @@ public final class VisualCheck {
             finish(mc);
             return;
         }
+        // The confirmation is a sub screen on the same menu.
+        if (mc.screen instanceof ConfirmForgetScreen confirm) {
+            if (t == 249) {
+                shot(mc, "07_confirm");
+                press(confirm, "gui.ae2tidy.confirm.cancel");
+            }
+            if (t == 263) press(confirm, "gui.ae2tidy.confirm.forget");
+            return;
+        }
         if (!(mc.screen instanceof InventoryBusScreen screen)) {
             check("the bus screen is open at tick " + t, false);
             finish(mc);
@@ -104,38 +117,37 @@ public final class VisualCheck {
         if (t == 224) {
             shot(mc, "04_selected");
             int i = index(menu, AEItemKey.of(Items.APPLE));
-            move(mc, screen.getGuiLeft() + 17 + i % 8 * 18, screen.getGuiTop() + 38 + i / 8 * 18);
+            move(mc, screen.getGuiLeft() + 16 + i % 9 * 18, screen.getGuiTop() + 37 + i / 9 * 18);
         }
         if (t == 228) {
             shot(mc, "05_tooltip");
             move(mc, 0, 0);
-            click(screen, 55, 146);
+            press(screen, "gui.ae2tidy.forget.never");
         }
         if (t == 245) {
             check("after a time, got " + menu.getForgetMode(), menu.getForgetMode() == ForgetMode.AFTER_TIME);
             shot(mc, "06_after_time");
-            click(screen, 55, 146);
+            press(screen, "gui.ae2tidy.forget.after_time");
         }
-        if (t == 249) {
-            shot(mc, "07_confirm");
-            click(screen, 124, 98); // cancel
-        }
+        if (t == 249) check("switching to at once asks first", false);
         if (t == 260) {
             check("cancel kept the mode", menu.getForgetMode() == ForgetMode.AFTER_TIME);
-            click(screen, 55, 146);
+            press(screen, "gui.ae2tidy.forget.after_time");
         }
-        if (t == 263) click(screen, 52, 98); // forget
         if (t == 285) {
             check("forget at once removed the absent ones, got " + menu.getMemoryEntries(),
                     menu.getForgetMode() == ForgetMode.IMMEDIATELY && menu.getMemoryEntries().size() == 3);
             shot(mc, "08_at_once");
-            click(screen, 17, 130); // the greyed out "+"
+            press(screen, "gui.ae2tidy.add"); // greyed out
         }
-        if (t == 287) shot(mc, "09_refused");
-        if (t == 300) click(screen, 55, 146);
+        if (t == 287) {
+            shot(mc, "09_refused");
+            check("the refused button flashes red", red(mc, screen, "gui.ae2tidy.add"));
+        }
+        if (t == 300) press(screen, "gui.ae2tidy.forget.immediately");
         if (t == 320) {
             check("back to never", menu.getForgetMode() == ForgetMode.NEVER);
-            click(screen, 108, 9);
+            press(screen, "gui.ae2tidy.tab.excluded");
         }
         if (t == 325) {
             shot(mc, "10_excluded");
@@ -146,21 +158,21 @@ public final class VisualCheck {
             shot(mc, "11_excluded_tooltip");
             check("the excluded count is 5, got " + menu.getExcludedCount(0), menu.getExcludedCount(0) == 5);
             move(mc, 0, 0);
-            click(screen, 40, 9);
+            press(screen, "gui.ae2tidy.tab.accepted");
             mc.options.languageCode = "it_it";
             mc.getLanguageManager().setSelected("it_it");
             mc.reloadResourcePacks();
         }
         if (t == 460) {
             shot(mc, "12_accepted_it");
-            click(screen, 55, 146);
+            press(screen, "gui.ae2tidy.forget.never");
         }
         if (t == 475) {
             shot(mc, "13_after_time_it");
-            click(screen, 55, 146); // nothing is absent: straight to at once
+            press(screen, "gui.ae2tidy.forget.after_time"); // nothing is absent: straight to at once
         }
         if (t == 490) shot(mc, "14_at_once_it");
-        if (t == 495) click(screen, 55, 146);
+        if (t == 495) press(screen, "gui.ae2tidy.forget.immediately");
         // A real drag from JEI's list into the accepted grid.
         if (t == 520) {
             var runtime = Ae2TidyJeiPlugin.runtime;
@@ -194,7 +206,24 @@ public final class VisualCheck {
                 shot(mc, "16_jei_dropped");
             }
         }
-        if (t == 580) finish(mc);
+        // Excluded slots are AE2's own: dragging into them is AE2 JEI Integration's job, loaded on request.
+        if (t == 565 && ModList.get().isLoaded("ae2jeiintegration")) press(screen, "gui.ae2tidy.tab.excluded");
+        if (jeiFrom != null && ModList.get().isLoaded("ae2jeiintegration")) {
+            var slot = menu.getSlots(appeng.menu.SlotSemantics.CONFIG).get(1);
+            int tx = screen.getGuiLeft() + slot.x + 8, ty = screen.getGuiTop() + slot.y + 8;
+            if (t == 570) move(mc, jeiFrom[0], jeiFrom[1]);
+            if (t == 572) button(mc, GLFW.GLFW_PRESS);
+            if (t >= 574 && t <= 578) {
+                move(mc, jeiFrom[0] + (tx - jeiFrom[0]) * (t - 573) / 5, jeiFrom[1] + (ty - jeiFrom[1]) * (t - 573) / 5);
+            }
+            if (t == 580) shot(mc, "17_jei_excluded_drag");
+            if (t == 582) button(mc, GLFW.GLFW_RELEASE);
+            if (t == 600) {
+                check("a drag from JEI filled an excluded slot, got " + slot.getItem(), slot.getItem().is(jeiItem.getItem()));
+                shot(mc, "18_jei_excluded");
+            }
+        }
+        if (t == 610) finish(mc);
     }
 
     private static void finish(Minecraft mc) {
@@ -248,12 +277,46 @@ public final class VisualCheck {
     private static void clickEntry(InventoryBusScreen screen, AEItemKey key) {
         int i = index(screen.getMenu(), key);
         check("the entry to click exists: " + key, i >= 0);
-        if (i >= 0) click(screen, 17 + i % 8 * 18, 38 + i / 8 * 18);
+        if (i >= 0) click(screen, 16 + i % 9 * 18, 37 + i / 9 * 18);
     }
 
     private static void click(AbstractContainerScreen<?> screen, int x, int y) {
         screen.mouseClicked(screen.getGuiLeft() + x, screen.getGuiTop() + y, 0);
         screen.mouseReleased(screen.getGuiLeft() + x, screen.getGuiTop() + y, 0);
+    }
+
+    /** Whether the last frame shows red over the button: its corner, clear of the glyph. */
+    private static boolean red(Minecraft mc, AbstractContainerScreen<?> screen, String key) {
+        var widget = widget(screen, key);
+        if (widget == null) return false;
+        double scale = mc.getWindow().getGuiScale();
+        try (var image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            // The button shakes sideways by up to 3, so look near its middle.
+            int c = image.getPixelRGBA((int) ((widget.getX() + 5) * scale), (int) ((widget.getY() + 4) * scale));
+            int r = c & 0xFF, g = c >> 8 & 0xFF, b = c >> 16 & 0xFF;
+            return r > g + 40 && r > b + 40;
+        }
+    }
+
+    @javax.annotation.Nullable
+    private static AbstractWidget widget(AbstractContainerScreen<?> screen, String key) {
+        for (var child : screen.children()) {
+            if (child instanceof AbstractWidget widget && widget.visible
+                    && widget.getMessage().getContents() instanceof TranslatableContents text && text.getKey().equals(key)) {
+                return widget;
+            }
+        }
+        return null;
+    }
+
+    /** Clicks the visible button named by this translation key, wherever the toolbar put it. */
+    private static void press(AbstractContainerScreen<?> screen, String key) {
+        var widget = widget(screen, key);
+        if (widget == null) check("a visible button named " + key, false);
+        if (widget != null) {
+            screen.mouseClicked(widget.getX() + 8, widget.getY() + 8, 0);
+            screen.mouseReleased(widget.getX() + 8, widget.getY() + 8, 0);
+        }
     }
 
     /** The mouse as the game gets it from the system: events go to JEI too. */

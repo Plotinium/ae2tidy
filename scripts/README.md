@@ -13,4 +13,8 @@ powershell -File scripts/visual-check.ps1
 
 By default the client runs on a hidden desktop, so it neither appears on your screen nor takes the focus. To
 watch it, set `AE2TIDY_VISUAL_VISIBLE=1` in the environment or in a `.env.local` file in the project folder.
+To see the screens with a resource pack (a dark theme for AE2, say), set `AE2TIDY_VISUAL_PACK` to the path of
+its zip before running it. `AE2TIDY_VISUAL_MOD` adds one more mod jar to the client; with AE2 JEI Integration the
+check also drags from JEI into an excluded slot.
+
 The screenshots must be looked at: the script only fails when a check inside the client fails.

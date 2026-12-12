@@ -22,5 +22,9 @@
   "gui.ae2tidy.full": "Full %s / %s",
   "gui.ae2tidy.absent": "Not in the chest",
   "gui.ae2tidy.in_chest": "In the chest: %s",
-  "gui.ae2tidy.unconnected": "Not connected"
+  "gui.ae2tidy.unconnected": "Not connected",
+  "gui.ae2tidy.remove.tooltip": "Forget the selected entry",
+  "gui.ae2tidy.delay": "Time",
+  "gui.ae2tidy.delay.tooltip": "Click to change: 30 seconds, 1 minute, 5 minutes",
+  "gui.ae2tidy.add": "Add"
 }

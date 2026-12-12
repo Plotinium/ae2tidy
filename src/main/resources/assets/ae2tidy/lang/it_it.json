@@ -22,5 +22,9 @@
   "gui.ae2tidy.full": "Piena %s / %s",
   "gui.ae2tidy.absent": "Non è nella cassa",
   "gui.ae2tidy.in_chest": "Nella cassa: %s",
-  "gui.ae2tidy.unconnected": "Non collegato"
+  "gui.ae2tidy.unconnected": "Non collegato",
+  "gui.ae2tidy.remove.tooltip": "Dimentica la voce selezionata",
+  "gui.ae2tidy.delay": "Tempo",
+  "gui.ae2tidy.delay.tooltip": "Clicca per cambiare: 30 secondi, 1 minuto, 5 minuti",
+  "gui.ae2tidy.add": "Aggiungi"
 }

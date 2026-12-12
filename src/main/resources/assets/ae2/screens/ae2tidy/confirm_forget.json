@@ -1,0 +1,23 @@
+{
+  "includes": ["../common/common.json"],
+  "generatedBackground": {
+    "width": 176,
+    "height": 82
+  },
+  "text": {
+    "dialog_title": {
+      "text": { "translate": "gui.ae2tidy.forget.immediately" },
+      "position": { "left": 8, "top": 7 }
+    },
+    "question": {
+      "text": { "translate": "gui.ae2tidy.confirm" },
+      "position": { "left": 8, "top": 24 },
+      "maxWidth": 160
+    }
+  },
+  "widgets": {
+    "back": { "left": 152, "top": -5, "width": 22, "height": 22 },
+    "forget": { "left": 14, "top": 54, "width": 70, "height": 20 },
+    "cancel": { "left": 92, "top": 54, "width": 70, "height": 20 }
+  }
+}
