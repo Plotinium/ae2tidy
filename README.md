@@ -10,7 +10,8 @@ How to use it: [GUIDE.md](GUIDE.md).
 
 ## Status
 
-In development. Not released yet. Tested versions: NeoForge 21.1.266, AE2 19.2.19, Applied Mekanistics 1.6.3.
+In development, not released. Tested on NeoForge 21.1.266 with AE2 19.2.19, with automated tests and a visual
+check (also with the AE2 Blackout resource pack). Chemicals of Applied Mekanistics have no automated test.
 
 ## Building
 
