@@ -1,0 +1,96 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+version = '0.1.0'
+group = 'plotinium.ae2tidy'
+base { archivesName = 'ae2tidy-neoforge-1.21.1' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+    maven { url = 'https://maven.blamejared.com'; content { includeGroup 'mezz.jei'; includeGroupByRegex 'mezz\\..*'; includeGroupByRegex 'net\\.mezzdev.*' } }
+    maven { url = 'https://modmaven.dev'; content { includeGroup 'mekanism' } }
+}
+
+def ae2 = ['org.appliedenergistics:appliedenergistics2:19.2.19', 'org.appliedenergistics:guideme:21.1.22']
+// Chemicals: compiled against, loaded only with -Pchemicals, because Mekanism rejects the mock players of the tests.
+def chemicals = providers.gradleProperty('chemicals').present
+def chemicalMods = ['mekanism:Mekanism:1.21.1-10.7.19.85', 'maven.modrinth:applied-mekanistics:1.6.3']
+def jei = 'mezz.jei:jei-1.21.1-neoforge:19.76.1.482'
+
+neoForge {
+    version = '21.1.266'
+    // GameTests live in the test source set: part of the mod at dev time, never in the built jar.
+    mods { ae2tidy { sourceSet sourceSets.main; sourceSet sourceSets.test } }
+    runs {
+        client { client() }
+        // A client that creates its own world, saves screenshots and quits; run it with scripts/visual-check.ps1.
+        visualClient {
+            client()
+            sourceSet = sourceSets.test
+            gameDirectory = project.file('build/visual')
+            systemProperty 'ae2tidy.visual', 'true'
+            programArguments.addAll '--width', '1280', '--height', '800'
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.test
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'ae2tidy'
+        }
+    }
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.test)
+
+dependencies {
+    ae2.each { implementation it }
+    compileOnly chemicalMods[0], chemicalMods[1]
+    testCompileOnly chemicalMods[0], chemicalMods[1]
+    if (chemicals) chemicalMods.each { runtimeOnly it }
+    compileOnly jei
+    testCompileOnly jei
+    // JEI is loaded only by the visual check, never by GameTests or builds.
+    def asked = gradle.startParameter.taskNames.collect { it.toLowerCase() }
+    if (!asked.isEmpty() && asked.every { it.contains('visual') }) runtimeOnly jei
+}
+
+// The test source set holds GameTests only (run with runGameTestServer), no JUnit tests.
+tasks.named('test') { enabled = false }
+
+// -Pchemicals loads Mekanism and runs the chemical GameTests, leaving out the tests that use mock players.
+if (chemicals) sourceSets.test.java.exclude '**/*PlayerTests.java'
+else sourceSets.test.java.exclude '**/Chemical*Tests.java'
+
+tasks.register('prepareVisualCheck') {
+    def dir = project.file('build/visual')
+    doLast {
+        ['saves', 'screenshots', 'logs'].each { new File(dir, it).deleteDir() }
+        dir.mkdirs()
+        new File(dir, 'options.txt').text = [
+                'onboardAccessibility:false', 'lang:en_us', 'tutorialStep:none', 'pauseOnLostFocus:false',
+                'guiScale:2', 'fullscreen:false', 'narrator:0', 'soundCategory_master:0.0', 'joinedFirstServer:true',
+                'skipMultiplayerWarning:true'].join('\n') + '\n'
+    }
+}
+tasks.register('visualCheck') {
+    group = 'verification'
+    def log = project.file('build/visual/logs/latest.log')
+    doLast {
+        def lines = log.exists() ? log.readLines('UTF-8').findAll { it.contains('visual check: ') } : []
+        lines.each { println it.substring(it.indexOf('visual check: ')) }
+        if (!lines.any { it.endsWith('visual check: ok') }) {
+            throw new GradleException('The visual check did not end with "visual check: ok": see ' + log)
+        }
+    }
+}
+afterEvaluate {
+    tasks.named('runVisualClient') { dependsOn 'prepareVisualCheck' }
+    tasks.named('visualCheck') { dependsOn 'runVisualClient' }
+}

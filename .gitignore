@@ -1,0 +1,7 @@
+owner/
+.gradle/
+build/
+run/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+.env.local
