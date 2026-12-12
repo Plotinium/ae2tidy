@@ -6,7 +6,12 @@
   ],
   "background": {
     "texture": "guis/storagebus.png",
-    "srcRect": [0, 0, 176, 253]
+    "srcRect": [
+      0,
+      0,
+      176,
+      253
+    ]
   },
   "slots": {
     "CONFIG": {
@@ -15,13 +20,18 @@
       "grid": "BREAK_AFTER_9COLS"
     }
   },
-  "text": {
-    "dialog_title": {
-      "text": { "translate": "gui.ae2tidy.inventory_bus" },
-      "position": { "left": 8, "top": 6 }
-    }
-  },
+  "text": {},
   "widgets": {
-    "openPriority": { "left": 152, "top": -5, "width": 20, "height": 20 }
+    "openPriority": {
+      "left": 152,
+      "top": -5,
+      "width": 20,
+      "height": 20
+    },
+    "scrollbar": {
+      "left": 158,
+      "top": 29,
+      "height": 90
+    }
   }
 }

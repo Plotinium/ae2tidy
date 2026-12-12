@@ -1,6 +1,7 @@
 {
   "parent": "ae2:part/storage_bus_base",
   "textures": {
-    "front": "ae2tidy:part/inventory_bus"
+    "front": "ae2tidy:part/inventory_bus",
+    "sides": "ae2tidy:part/inventory_bus_sides"
   }
 }

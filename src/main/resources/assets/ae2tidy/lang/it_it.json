@@ -1,7 +1,26 @@
 {
   "item.ae2tidy.inventory_bus": "Bus inventario ME",
-  "gui.ae2tidy.inventory_bus": "Bus inventario",
   "exported_setting.ae2tidy.exported_memory": "Lista degli accettati",
   "message.ae2tidy.memory_not_copied": "La lista degli accettati è troppo grande per la memory card: sono state copiate solo le altre impostazioni.",
-  "message.ae2tidy.memory_partly_pasted": "La lista degli accettati è piena: %s voci non sono state incollate."
+  "message.ae2tidy.memory_partly_pasted": "La lista degli accettati è piena: %s voci non sono state incollate.",
+  "gui.ae2tidy.tab.accepted": "Accettati",
+  "gui.ae2tidy.tab.excluded": "Esclusi",
+  "gui.ae2tidy.remove": "Togli",
+  "gui.ae2tidy.prune": "Pulisci",
+  "gui.ae2tidy.prune.tooltip": "Togli tutte le voci che non sono nella cassa",
+  "gui.ae2tidy.forget.never": "Non dimenticare",
+  "gui.ae2tidy.forget.after_time": "Dimentica dopo",
+  "gui.ae2tidy.forget.immediately": "Dimentica subito",
+  "gui.ae2tidy.forget.never.tooltip": "Le voci restano finché non le togli",
+  "gui.ae2tidy.forget.after_time.tooltip": "Una voce sparisce se resta fuori dalla cassa per questo tempo",
+  "gui.ae2tidy.forget.immediately.tooltip": "Una voce sparisce appena esce dalla cassa",
+  "gui.ae2tidy.add.tooltip": "Clicca con un oggetto, o trascinalo da JEI",
+  "gui.ae2tidy.add.off": "Solo con \"Non dimenticare\"",
+  "gui.ae2tidy.confirm": "Dimenticare %s voci che non sono nella cassa?",
+  "gui.ae2tidy.confirm.forget": "Dimentica",
+  "gui.ae2tidy.confirm.cancel": "Annulla",
+  "gui.ae2tidy.full": "Piena %s / %s",
+  "gui.ae2tidy.absent": "Non è nella cassa",
+  "gui.ae2tidy.in_chest": "Nella cassa: %s",
+  "gui.ae2tidy.unconnected": "Non collegato"
 }

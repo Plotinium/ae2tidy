@@ -85,7 +85,6 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
 
     @Override
     protected void loadSettingsFromHost(IConfigManager cm) {
-        this.setFuzzyMode(cm.getSetting(Settings.FUZZY_MODE));
         this.rwMode = cm.getSetting(Settings.ACCESS);
     }
 
