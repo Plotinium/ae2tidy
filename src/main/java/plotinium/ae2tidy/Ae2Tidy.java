@@ -9,7 +9,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -31,7 +33,8 @@ public final class Ae2Tidy {
         return ResourceLocation.fromNamespaceAndPath(ID, path);
     }
 
-    public Ae2Tidy(IEventBus bus) {
+    public Ae2Tidy(IEventBus bus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, Ae2TidyConfig.SPEC);
         ITEMS.register(bus);
         MENUS.register("inventory_bus", () -> InventoryBusMenu.TYPE);
         MENUS.register(bus);
