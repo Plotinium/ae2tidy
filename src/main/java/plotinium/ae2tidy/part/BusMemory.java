@@ -24,7 +24,9 @@ import net.minecraft.nbt.Tag;
 public final class BusMemory {
 
     public enum AddResult {
-        ADDED, KNOWN, FULL
+        ADDED, KNOWN, FULL,
+        /** Not allowed: the bus forgets by itself, the key is excluded or of a kind the bus does not hold. */
+        REFUSED
     }
 
     /** What the screen shows of an entry. */

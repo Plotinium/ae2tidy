@@ -342,6 +342,97 @@ public class InventoryBusPart extends UpgradeablePart
         return memory;
     }
 
+    /** Entries not in the chest: what switching to forget immediately would remove. 0 while not connected. */
+    public int getAbsentCount() {
+        return connected && isConnected() ? memory.absentCount() : 0;
+    }
+
+    /**
+     * Sets the forget mode chosen by the player, and releases the held entries. Switching to forget immediately while
+     * entries are absent is refused: that needs {@link #confirmForgetImmediately()}.
+     *
+     * @return whether the mode changed
+     */
+    public boolean setForgetMode(ForgetMode mode) {
+        if (mode == memory.mode()) {
+            return false;
+        }
+        if (mode == ForgetMode.IMMEDIATELY) {
+            rescan();
+            if (getAbsentCount() > 0) {
+                return false;
+            }
+        }
+        memory.setMode(mode);
+        memory.releaseHeld();
+        getHost().markForSave();
+        return true;
+    }
+
+    /** Switches to forget immediately, confirmed by the player: absent entries are removed now. */
+    public void confirmForgetImmediately() {
+        memory.setMode(ForgetMode.IMMEDIATELY);
+        memory.releaseHeld();
+        rescan();
+        getHost().markForSave();
+    }
+
+    public boolean setForgetDelay(int seconds) {
+        if (!ForgetMode.isValidDelay(seconds)) {
+            return false;
+        }
+        memory.setDelaySeconds(seconds);
+        getHost().markForSave();
+        return true;
+    }
+
+    /** Removes the entries not in the chest. Only in the never forget mode, and only while connected. */
+    public int prune() {
+        if (memory.mode() != ForgetMode.NEVER) {
+            return 0;
+        }
+        rescan();
+        if (!connected) {
+            return 0;
+        }
+        int removed = memory.removeIf(k -> !memory.isPresent(k));
+        if (removed > 0) {
+            getHost().markForSave();
+        }
+        return removed;
+    }
+
+    /** Removes one entry, unless it is in the chest: it would come back at once. */
+    public boolean removeEntry(AEKey key) {
+        rescan();
+        if (memory.isPresent(key) || !memory.remove(key)) {
+            return false;
+        }
+        getHost().markForSave();
+        return true;
+    }
+
+    /** Adds an entry by hand. Only in the never forget mode, never an excluded key, within the caps. */
+    public BusMemory.AddResult addEntry(AEKey key) {
+        if (memory.mode() != ForgetMode.NEVER || isExcluded(key) || !handlesKeyType(key.getType())) {
+            return BusMemory.AddResult.REFUSED;
+        }
+        var result = memory.learn(key, fuzzy, getLevel().registryAccess(), Ae2TidyConfig.maxEntries(),
+                Ae2TidyConfig.maxBytes());
+        if (result == BusMemory.AddResult.ADDED) {
+            rescan();
+            getHost().markForSave();
+        }
+        return result;
+    }
+
+    /** Reads the chest now, so that a player action sees what is in it. */
+    private void rescan() {
+        if (!isClientSide()) {
+            scanChest(0);
+        }
+    }
+
     public boolean isFuzzy() {
         return fuzzy;
     }

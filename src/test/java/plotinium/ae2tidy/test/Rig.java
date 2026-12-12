@@ -21,34 +21,35 @@ import plotinium.ae2tidy.part.InventoryBusPart;
 
 /**
  * A small grid in the test structure: a creative energy cell, a cable with the bus, and the chest the bus faces.
- * The "north" rig sits at z 0-2 with the chest at z 2; the "south" rig faces the same chest from z 3-4.
+ * The rig at column x sits at z 0-2 with the chest at z 2; the "south" rig faces the same chest from z 3-4.
  */
 final class Rig {
-    static final BlockPos CHEST = new BlockPos(1, 1, 2);
-
     final GameTestHelper h;
     final InventoryBusPart bus;
+    final BlockPos chestPos;
 
-    private Rig(GameTestHelper h, InventoryBusPart bus) {
+    private Rig(GameTestHelper h, InventoryBusPart bus, BlockPos chestPos) {
         this.h = h;
         this.bus = bus;
+        this.chestPos = chestPos;
     }
 
-    /** Places a chest and a rig facing it from the north. */
+    /** Places a chest and a rig facing it from the north, in column 1. */
     static Rig create(GameTestHelper h) {
-        h.setBlock(CHEST, Blocks.CHEST);
-        return north(h);
+        return create(h, 1);
     }
 
-    static Rig north(GameTestHelper h) {
-        return place(h, new BlockPos(1, 1, 0), new BlockPos(1, 1, 1), Direction.SOUTH);
+    static Rig create(GameTestHelper h, int x) {
+        h.setBlock(new BlockPos(x, 1, 2), Blocks.CHEST);
+        return place(h, new BlockPos(x, 1, 0), new BlockPos(x, 1, 1), Direction.SOUTH, new BlockPos(x, 1, 2));
     }
 
+    /** A second rig facing the chest of {@code create(h)} from the south. */
     static Rig south(GameTestHelper h) {
-        return place(h, new BlockPos(1, 1, 4), new BlockPos(1, 1, 3), Direction.NORTH);
+        return place(h, new BlockPos(1, 1, 4), new BlockPos(1, 1, 3), Direction.NORTH, new BlockPos(1, 1, 2));
     }
 
-    private static Rig place(GameTestHelper h, BlockPos cell, BlockPos cable, Direction facing) {
+    private static Rig place(GameTestHelper h, BlockPos cell, BlockPos cable, Direction facing, BlockPos chest) {
         h.setBlock(cell, AEBlocks.CREATIVE_ENERGY_CELL.block());
         var pos = h.absolutePos(cable);
         PartHelper.setPart(h.getLevel(), pos, null, null, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
@@ -56,7 +57,7 @@ final class Rig {
         if (bus == null) {
             throw new IllegalStateException("the bus was not placed");
         }
-        return new Rig(h, bus);
+        return new Rig(h, bus, chest);
     }
 
     MEStorage network() {
@@ -80,11 +81,18 @@ final class Rig {
     }
 
     ChestBlockEntity chest() {
-        return chest(h);
+        return (ChestBlockEntity) h.getBlockEntity(chestPos);
     }
 
-    static ChestBlockEntity chest(GameTestHelper h) {
-        return (ChestBlockEntity) h.getBlockEntity(CHEST);
+    /** Takes every stack of an item out of the chest, as a hopper would. */
+    void takeFromChest(Item item) {
+        var chest = chest();
+        for (int i = 0; i < chest.getContainerSize(); i++) {
+            if (chest.getItem(i).is(item)) {
+                chest.setItem(i, ItemStack.EMPTY);
+            }
+        }
+        chest.setChanged();
     }
 
     /** Puts a stack straight into the chest, as a hopper would. */
