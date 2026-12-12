@@ -4,7 +4,10 @@ import appeng.api.parts.PartModels;
 import appeng.api.upgrades.Upgrades;
 import appeng.core.definitions.AEItems;
 import appeng.items.parts.PartItem;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
@@ -14,6 +17,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import plotinium.ae2tidy.menu.InventoryBusMenu;
@@ -25,6 +29,14 @@ public final class Ae2Tidy {
 
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, ID);
+
+    private static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister
+            .createDataComponents(Registries.DATA_COMPONENT_TYPE, ID);
+
+    /** The accepted list and forget settings on a memory card; listed in the ae2:exported_settings tag. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CompoundTag>> EXPORTED_MEMORY = COMPONENTS
+            .registerComponentType("exported_memory",
+                    b -> b.persistent(CompoundTag.CODEC).networkSynchronized(ByteBufCodecs.COMPOUND_TAG));
 
     public static final DeferredItem<PartItem<InventoryBusPart>> INVENTORY_BUS = ITEMS.register("inventory_bus",
             () -> new PartItem<>(new Item.Properties(), InventoryBusPart.class, InventoryBusPart::new));
@@ -38,6 +50,7 @@ public final class Ae2Tidy {
         ITEMS.register(bus);
         MENUS.register("inventory_bus", () -> InventoryBusMenu.TYPE);
         MENUS.register(bus);
+        COMPONENTS.register(bus);
         PartModels.registerModels(InventoryBusPart.MODEL_BASE);
         bus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
             Upgrades.add(AEItems.CAPACITY_CARD, INVENTORY_BUS, 5);

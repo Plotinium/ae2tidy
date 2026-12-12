@@ -59,12 +59,16 @@ import appeng.parts.automation.StackWorldBehaviors;
 import appeng.parts.automation.UpgradeablePart;
 import appeng.util.ConfigInventory;
 import appeng.util.Platform;
+import appeng.util.SettingsFrom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -107,7 +111,11 @@ public class InventoryBusPart extends UpgradeablePart
     @Nullable
     private ITickingMonitor monitor = null;
 
+    /** The most bytes of accepted list a memory card takes. */
+    public static final int CARD_MEMORY_LIMIT = 65536;
+
     private final BusMemory memory = new BusMemory();
+    private boolean memoryLeftOffCard;
     private Set<AEKey> excluded = Set.of();
     private boolean fuzzy;
     /** The next scan is the first since the chest was (re)connected: absent entries are held, not forgotten. */
@@ -219,6 +227,10 @@ public class InventoryBusPart extends UpgradeablePart
         super.readFromNBT(data, registries);
         this.priority = data.getInt("priority");
         config.readFromChildTag(data, "config", registries);
+        var saved = data.getCompound("memory");
+        memory.readSettings(saved);
+        memory.readEntries(saved.getList("entries", Tag.TAG_COMPOUND), registries);
+        applyExclusions();
     }
 
     @Override
@@ -226,6 +238,72 @@ public class InventoryBusPart extends UpgradeablePart
         super.writeToNBT(data, registries);
         data.putInt("priority", this.priority);
         config.writeToChildTag(data, "config", registries);
+        var saved = new CompoundTag();
+        memory.writeSettings(saved);
+        saved.put("entries", memory.writeEntries(registries, true));
+        data.put("memory", saved);
+    }
+
+    @Override
+    public void exportSettings(SettingsFrom mode, DataComponentMap.Builder builder) {
+        super.exportSettings(mode, builder);
+        if (mode != SettingsFrom.MEMORY_CARD) {
+            return; // Breaking the part loses the memory, as AE2 parts lose their filters.
+        }
+        var card = new CompoundTag();
+        memory.writeSettings(card);
+        var entries = memory.writeEntries(getLevel().registryAccess(), false);
+        // An item's data goes to every client that sees it: a heavy list stays off the card.
+        if (entries.sizeInBytes() <= CARD_MEMORY_LIMIT) {
+            card.put("entries", entries);
+        } else {
+            memoryLeftOffCard = true;
+        }
+        builder.set(Ae2Tidy.EXPORTED_MEMORY.get(), card);
+    }
+
+    @Override
+    public void importSettings(SettingsFrom mode, DataComponentMap input, @Nullable Player player) {
+        super.importSettings(mode, input, player);
+        var card = input.get(Ae2Tidy.EXPORTED_MEMORY.get());
+        if (mode != SettingsFrom.MEMORY_CARD || card == null || isClientSide()) {
+            return;
+        }
+        memory.readSettings(card);
+        memory.releaseHeld();
+        applyExclusions();
+        if (card.contains("entries", Tag.TAG_LIST)) {
+            var registries = getLevel().registryAccess();
+            memory.clear();
+            int skipped = 0;
+            for (var key : BusMemory.readKeys(card.getList("entries", Tag.TAG_COMPOUND), registries)) {
+                if (isExcluded(key) || !handlesKeyType(key.getType())) {
+                    continue;
+                }
+                if (memory.add(key, registries, Ae2TidyConfig.maxEntries(),
+                        Ae2TidyConfig.maxBytes()) == BusMemory.AddResult.FULL) {
+                    skipped++;
+                }
+            }
+            if (skipped > 0 && player != null) {
+                player.displayClientMessage(Component.translatable("message.ae2tidy.memory_partly_pasted", skipped),
+                        false);
+            }
+        }
+        // Pasted entries the chest does not have are held, like after a chest change.
+        holdAbsentOnNextScan = true;
+        getHost().markForSave();
+    }
+
+    @Override
+    public boolean onUseItemOn(ItemStack heldItem, Player player, InteractionHand hand, Vec3 pos) {
+        memoryLeftOffCard = false;
+        var used = super.onUseItemOn(heldItem, player, hand, pos);
+        if (memoryLeftOffCard && !isClientSide()) {
+            player.displayClientMessage(Component.translatable("message.ae2tidy.memory_not_copied"), false);
+        }
+        memoryLeftOffCard = false;
+        return used;
     }
 
     @Override

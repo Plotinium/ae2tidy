@@ -1,4 +1,7 @@
 {
   "item.ae2tidy.inventory_bus": "ME Inventory Storage Bus",
-  "gui.ae2tidy.inventory_bus": "Inventory Storage Bus"
+  "gui.ae2tidy.inventory_bus": "Inventory Storage Bus",
+  "exported_setting.ae2tidy.exported_memory": "Accepted list",
+  "message.ae2tidy.memory_not_copied": "The accepted list is too large for the memory card: only the other settings were copied.",
+  "message.ae2tidy.memory_partly_pasted": "The accepted list is full: %s entries were not pasted."
 }

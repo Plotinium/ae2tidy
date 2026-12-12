@@ -1,4 +1,7 @@
 {
   "item.ae2tidy.inventory_bus": "Bus inventario ME",
-  "gui.ae2tidy.inventory_bus": "Bus inventario"
+  "gui.ae2tidy.inventory_bus": "Bus inventario",
+  "exported_setting.ae2tidy.exported_memory": "Lista degli accettati",
+  "message.ae2tidy.memory_not_copied": "La lista degli accettati è troppo grande per la memory card: sono state copiate solo le altre impostazioni.",
+  "message.ae2tidy.memory_partly_pasted": "La lista degli accettati è piena: %s voci non sono state incollate."
 }
