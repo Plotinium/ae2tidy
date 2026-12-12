@@ -21,6 +21,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import plotinium.ae2tidy.menu.InventoryBusMenu;
+import plotinium.ae2tidy.menu.MemoryPayloads;
 import plotinium.ae2tidy.part.InventoryBusPart;
 
 @Mod(Ae2Tidy.ID)
@@ -51,6 +52,7 @@ public final class Ae2Tidy {
         MENUS.register("inventory_bus", () -> InventoryBusMenu.TYPE);
         MENUS.register(bus);
         COMPONENTS.register(bus);
+        bus.addListener(MemoryPayloads::register);
         PartModels.registerModels(InventoryBusPart.MODEL_BASE);
         bus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
             Upgrades.add(AEItems.CAPACITY_CARD, INVENTORY_BUS, 5);

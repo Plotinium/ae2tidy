@@ -1,28 +1,81 @@
 package plotinium.ae2tidy.menu;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jetbrains.annotations.Nullable;
+
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Settings;
+import appeng.api.stacks.AEKey;
 import appeng.api.util.IConfigManager;
 import appeng.core.definitions.AEItems;
 import appeng.menu.guisync.GuiSync;
+import appeng.menu.guisync.PacketWritable;
 import appeng.menu.implementations.MenuTypeBuilder;
 import appeng.menu.implementations.UpgradeableMenu;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.MenuType;
+import net.neoforged.neoforge.network.PacketDistributor;
 import plotinium.ae2tidy.Ae2Tidy;
+import plotinium.ae2tidy.Ae2TidyConfig;
+import plotinium.ae2tidy.part.BusMemory;
+import plotinium.ae2tidy.part.ForgetMode;
 import plotinium.ae2tidy.part.InventoryBusPart;
 
+/**
+ * The bus screen's menu. On the client, the getters read what the server synchronised and the request methods ask
+ * the server to act; on the server, the same methods act after checking that the menu is still valid. The part
+ * enforces every rule itself.
+ */
 public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
 
     public static final MenuType<InventoryBusMenu> TYPE = MenuTypeBuilder
             .create(InventoryBusMenu::new, InventoryBusPart.class)
             .buildUnregistered(Ae2Tidy.id("inventory_bus"));
 
+    private static final String ACTION_PRUNE = "prune";
+    private static final String ACTION_FORGET_MODE = "forgetMode";
+    private static final String ACTION_CONFIRM_IMMEDIATELY = "confirmForgetImmediately";
+    private static final String ACTION_FORGET_DELAY = "forgetDelay";
+    /** Most bytes of keys in one part of the accepted list sent to the client. */
+    private static final int LIST_CHUNK_BYTES = 256 * 1024;
+
     @GuiSync(3)
     public AccessRestriction rwMode = AccessRestriction.READ_WRITE;
+    @GuiSync(20)
+    public ForgetMode forgetMode = ForgetMode.NEVER;
+    @GuiSync(21)
+    public int forgetDelay = ForgetMode.DEFAULT_DELAY;
+    @GuiSync(22)
+    public boolean memoryFull;
+    @GuiSync(23)
+    public int maxEntries;
+    @GuiSync(24)
+    @Nullable
+    public Component connectedTo;
+    @GuiSync(25)
+    public int absentCount;
+    @GuiSync(26)
+    public ExcludedCounts excludedCounts = new ExcludedCounts(List.of());
+
+    /** Server: the memory version last sent to this player. */
+    private int sentMemoryVersion = -1;
+    /** Client: the accepted list, and the parts of it still arriving. */
+    private List<BusMemory.View> memoryEntries = List.of();
+    @Nullable
+    private List<BusMemory.View> incoming;
+    private int memoryVersion;
 
     public InventoryBusMenu(MenuType<InventoryBusMenu> type, int id, Inventory ip, InventoryBusPart host) {
         super(type, id, ip, host);
+        registerClientAction(ACTION_PRUNE, this::prune);
+        registerClientAction(ACTION_FORGET_MODE, String.class, this::setForgetModeByName);
+        registerClientAction(ACTION_CONFIRM_IMMEDIATELY, this::confirmForgetImmediately);
+        registerClientAction(ACTION_FORGET_DELAY, Integer.class, this::setForgetDelayFromClient);
     }
 
     @Override
@@ -39,5 +92,206 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
     @Override
     public boolean isSlotEnabled(int idx) {
         return getUpgrades().getInstalledUpgrades(AEItems.CAPACITY_CARD) > idx;
+    }
+
+    @Override
+    public void broadcastChanges() {
+        if (isServerSide()) {
+            readHost();
+            var memory = getHost().getMemory();
+            // The list goes to the player when the screen opens and when it changes, never otherwise.
+            if (memory.version() != sentMemoryVersion && getPlayer() instanceof ServerPlayer player) {
+                sentMemoryVersion = memory.version();
+                for (var payload : MemoryPayloads.MemoryList.split(containerId, memory.views(),
+                        player.registryAccess(), LIST_CHUNK_BYTES)) {
+                    PacketDistributor.sendToPlayer(player, payload);
+                }
+            }
+        }
+        super.broadcastChanges();
+    }
+
+    /** Server: copies the part's state into the synchronised fields. Called by {@link #broadcastChanges()}. */
+    public void readHost() {
+        var part = getHost();
+        var memory = part.getMemory();
+        this.forgetMode = memory.mode();
+        this.forgetDelay = memory.delaySeconds();
+        this.memoryFull = part.isMemoryFull();
+        this.maxEntries = Ae2TidyConfig.maxEntries();
+        this.connectedTo = part.isConnected() ? part.getConnectedToDescription() : null;
+        this.absentCount = part.getAbsentCount();
+        this.excludedCounts = countExcluded(part);
+    }
+
+    private ExcludedCounts countExcluded(InventoryBusPart part) {
+        var counts = new ArrayList<Long>();
+        int slots = 18 + getUpgrades().getInstalledUpgrades(AEItems.CAPACITY_CARD) * 9;
+        var config = part.getConfig();
+        for (int i = 0; i < config.size() && i < slots; i++) {
+            var key = config.getKey(i);
+            counts.add(key == null ? 0L : part.getAmountInChest(key));
+        }
+        return new ExcludedCounts(counts);
+    }
+
+    void receiveMemoryList(MemoryPayloads.MemoryList payload) {
+        if (payload.first()) {
+            incoming = new ArrayList<>();
+        }
+        if (incoming == null) {
+            return;
+        }
+        incoming.addAll(payload.entries());
+        if (payload.last()) {
+            memoryEntries = List.copyOf(incoming);
+            incoming = null;
+            memoryVersion++;
+        }
+    }
+
+    // Client API for the screen: what the server synchronised.
+
+    /** The accepted list, in the order the entries were added; each entry says whether it is in the chest. */
+    public List<BusMemory.View> getMemoryEntries() {
+        return memoryEntries;
+    }
+
+    /** Changes each time a new accepted list arrives. */
+    public int getMemoryVersion() {
+        return memoryVersion;
+    }
+
+    public ForgetMode getForgetMode() {
+        return forgetMode;
+    }
+
+    public int getForgetDelaySeconds() {
+        return forgetDelay;
+    }
+
+    public boolean isMemoryFull() {
+        return memoryFull;
+    }
+
+    public int getMaxEntries() {
+        return maxEntries;
+    }
+
+    /** What the bus is connected to, or null when it is not connected to a ticking chest. */
+    @Nullable
+    public Component getConnectedTo() {
+        return connectedTo;
+    }
+
+    /** Entries not in the chest: how many switching to forget immediately removes. 0 while not connected. */
+    public int getAbsentCount() {
+        return absentCount;
+    }
+
+    /** How much of the key in excluded slot {@code slot} is in the chest (every variant with the fuzzy card). */
+    public long getExcludedCount(int slot) {
+        var counts = excludedCounts.counts();
+        return slot >= 0 && slot < counts.size() ? counts.get(slot) : 0;
+    }
+
+    public boolean hasFuzzyCard() {
+        return hasUpgrade(AEItems.FUZZY_CARD);
+    }
+
+    // Requests: on the client they go to the server, which applies the part's rules.
+
+    /** Removes the entries not in the chest; only in the never forget mode and while connected. */
+    public void prune() {
+        if (isClientSide()) {
+            sendClientAction(ACTION_PRUNE);
+        } else if (stillValid(getPlayer())) {
+            getHost().prune();
+        }
+    }
+
+    /**
+     * Sets the forget mode. Forget immediately is refused while entries are absent: ask the player, then call
+     * {@link #confirmForgetImmediately()}.
+     */
+    public void setForgetMode(ForgetMode mode) {
+        if (isClientSide()) {
+            sendClientAction(ACTION_FORGET_MODE, mode.name());
+        } else if (stillValid(getPlayer())) {
+            getHost().setForgetMode(mode);
+        }
+    }
+
+    /** Switches to forget immediately and removes the absent entries now. */
+    public void confirmForgetImmediately() {
+        if (isClientSide()) {
+            sendClientAction(ACTION_CONFIRM_IMMEDIATELY);
+        } else if (stillValid(getPlayer())) {
+            getHost().confirmForgetImmediately();
+        }
+    }
+
+    /** One of {@link ForgetMode#DELAYS}, in seconds. */
+    public void setForgetDelay(int seconds) {
+        if (isClientSide()) {
+            sendClientAction(ACTION_FORGET_DELAY, seconds);
+        } else {
+            setForgetDelayFromClient(seconds);
+        }
+    }
+
+    /** Adds a key by hand (also one the player does not have). Only in the never forget mode. */
+    public void addEntry(AEKey key) {
+        sendKeyAction(true, key);
+    }
+
+    /** Removes an entry that is not in the chest. */
+    public void removeEntry(AEKey key) {
+        sendKeyAction(false, key);
+    }
+
+    private void sendKeyAction(boolean add, AEKey key) {
+        var payload = new MemoryPayloads.KeyAction(containerId, add, key);
+        if (isClientSide()) {
+            PacketDistributor.sendToServer(payload);
+        } else {
+            MemoryPayloads.handleKeyAction(getPlayer(), payload);
+        }
+    }
+
+    private void setForgetModeByName(@Nullable String name) {
+        for (var mode : ForgetMode.values()) {
+            if (mode.name().equals(name)) {
+                setForgetMode(mode);
+            }
+        }
+    }
+
+    private void setForgetDelayFromClient(@Nullable Integer seconds) {
+        if (seconds != null && stillValid(getPlayer())) {
+            getHost().setForgetDelay(seconds);
+        }
+    }
+
+    /** For each excluded slot in use, how much of it is in the chest. */
+    public record ExcludedCounts(List<Long> counts) implements PacketWritable {
+        public ExcludedCounts(RegistryFriendlyByteBuf buf) {
+            this(read(buf));
+        }
+
+        private static List<Long> read(RegistryFriendlyByteBuf buf) {
+            int n = Math.min(buf.readVarInt(), 63);
+            var list = new ArrayList<Long>(n);
+            for (int i = 0; i < n; i++) {
+                list.add(buf.readVarLong());
+            }
+            return list;
+        }
+
+        @Override
+        public void writeToPacket(RegistryFriendlyByteBuf data) {
+            data.writeVarInt(counts.size());
+            counts.forEach(data::writeVarLong);
+        }
     }
 }
