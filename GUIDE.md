@@ -69,6 +69,9 @@ it is full. Server owners can change `maxEntries` and `maxBytes` in `ae2tidy-ser
 AE2 Tidy also improves the search of the pattern access terminals: AE2's, its wireless versions, and those of
 ExtendedAE if it is installed. You need nothing but the terminal you already have.
 
+With a version of AE2 or ExtendedAE whose terminal screen has changed, the game starts as usual and that terminal
+simply has none of this.
+
 ## Words in any order
 
 Every word you type has to be there, in any order, whole or in part: `planks oak` finds Oak Planks. The words are
