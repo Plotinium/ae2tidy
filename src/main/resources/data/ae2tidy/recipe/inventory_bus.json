@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "ae2:storage_bus" },
+    { "item": "ae2:engineering_processor" }
+  ],
+  "result": { "count": 1, "id": "ae2tidy:inventory_bus" }
+}
