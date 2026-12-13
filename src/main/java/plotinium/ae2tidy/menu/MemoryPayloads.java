@@ -84,20 +84,27 @@ public final class MemoryPayloads {
         }
     }
 
-    /** A key the player asks to add to, or remove from, the accepted list. */
-    public record KeyAction(int containerId, boolean add, @Nullable AEKey key) implements CustomPacketPayload {
+    /** A key the player asks to add to, or remove from, the accepted list, or points at to see its amount. */
+    public record KeyAction(int containerId, @Nullable Kind kind, @Nullable AEKey key) implements CustomPacketPayload {
+        public enum Kind {
+            ADD, REMOVE, HOVER
+        }
+
         public static final Type<KeyAction> TYPE = new Type<>(Ae2Tidy.id("memory_key"));
         public static final StreamCodec<RegistryFriendlyByteBuf, KeyAction> STREAM_CODEC = StreamCodec
                 .of(KeyAction::write, KeyAction::read);
 
         private static void write(RegistryFriendlyByteBuf buf, KeyAction p) {
             buf.writeVarInt(p.containerId);
-            buf.writeBoolean(p.add);
+            buf.writeVarInt(p.kind.ordinal());
             AEKey.writeKey(buf, p.key);
         }
 
         private static KeyAction read(RegistryFriendlyByteBuf buf) {
-            return new KeyAction(buf.readVarInt(), buf.readBoolean(), AEKey.readKey(buf));
+            int id = buf.readVarInt();
+            int kind = buf.readVarInt();
+            var kinds = Kind.values();
+            return new KeyAction(id, kind >= 0 && kind < kinds.length ? kinds[kind] : null, AEKey.readKey(buf));
         }
 
         @Override
@@ -107,7 +114,7 @@ public final class MemoryPayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+        var registrar = event.registrar("2");
         registrar.playToClient(MemoryList.TYPE, MemoryList.STREAM_CODEC, MemoryPayloads::onMemoryList);
         registrar.playToServer(KeyAction.TYPE, KeyAction.STREAM_CODEC, MemoryPayloads::onKeyAction);
     }
@@ -126,14 +133,19 @@ public final class MemoryPayloads {
     /** Applies a key action from a player; public for the tests. */
     public static void handleKeyAction(Player player, KeyAction payload) {
         var menu = openMenu(player, payload.containerId());
-        if (menu == null || payload.key() == null) {
+        if (menu == null || payload.kind() == null || payload.key() == null) {
             return;
         }
-        menu.markListUrgent();
-        if (payload.add()) {
-            menu.getHost().addEntry(payload.key());
-        } else {
-            menu.getHost().removeEntry(payload.key());
+        switch (payload.kind()) {
+            case ADD -> {
+                menu.markListUrgent();
+                menu.getHost().addEntry(payload.key());
+            }
+            case REMOVE -> {
+                menu.markListUrgent();
+                menu.getHost().removeEntry(payload.key());
+            }
+            case HOVER -> menu.setHovered(payload.key());
         }
     }
 

@@ -14,6 +14,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
@@ -57,6 +58,7 @@ public final class VisualCheck {
     private static BlockPos chestPos;
     private static int[] jeiFrom;
     private static ItemStack jeiItem = ItemStack.EMPTY;
+    private static java.util.List<plotinium.ae2tidy.part.BusMemory.View> before = java.util.List.of();
 
     @SubscribeEvent
     static void tick(ClientTickEvent.Post event) {
@@ -87,7 +89,7 @@ public final class VisualCheck {
         if (t == 100) shot(mc, "01_world");
         if (t == 105) server(mc, player -> bus.onUseWithoutItem(player, Vec3.ZERO));
         if (t < 140) return;
-        if (t > 610) {
+        if (t > 640) {
             if (guideAt > 0) guide(mc);
             else if (PatternVisualCheck.tick(mc)) guideAt = t;
             else if (t > 2000) {
@@ -121,54 +123,88 @@ public final class VisualCheck {
             shot(mc, "02_accepted");
             check("learned what is in the chest, got " + menu.getMemoryEntries(), menu.getMemoryEntries().size() == 4);
             menu.addEntry(AEItemKey.of(Items.APPLE));
-            server(mc, player -> take(player, Items.IRON_INGOT));
+            menu.addEntry(AEItemKey.of(Items.BOOK)); // absent too, right after the apple
+            server(mc, player -> {
+                take(player, Items.IRON_INGOT);
+                player.getInventory().setItem(9, new ItemStack(Items.SAND, 16));
+                player.getInventory().setItem(10, new ItemStack(Items.CLAY_BALL, 4));
+            });
         }
         if (t == 220) {
             shot(mc, "03_absent");
-            check("two entries are absent, got " + menu.getAbsentCount(), menu.getAbsentCount() == 2);
-            clickEntry(screen, AEItemKey.of(Items.APPLE));
+            check("three entries are absent, got " + menu.getAbsentCount(), menu.getAbsentCount() == 3);
+            // Empty hand: the cobblestone in the chest stays, the absent apple goes.
+            before = menu.getMemoryEntries();
+            clickEntry(screen, AEItemKey.of(Items.COBBLESTONE));
         }
         if (t == 224) {
-            shot(mc, "04_selected");
-            int i = index(menu, AEItemKey.of(Items.APPLE));
-            move(mc, screen.getGuiLeft() + 16 + i % 9 * 18, screen.getGuiTop() + 37 + i / 9 * 18);
+            // Removed, it would come back at the end of the list.
+            check("a click kept the cobblestone in the chest", menu.getMemoryEntries().equals(before));
+            clickEntry(screen, AEItemKey.of(Items.APPLE));
+        }
+        // A second click on the same cell, after the book has slid into it: the other half of a double click.
+        if (t == 227) clickEntry(screen, AEItemKey.of(Items.BOOK));
+        if (t == 232) {
+            check("a double click took only the apple", index(menu, AEItemKey.of(Items.BOOK)) >= 0);
+            menu.removeEntry(AEItemKey.of(Items.BOOK));
         }
         if (t == 228) {
+            check("a click removed the absent apple", index(menu, AEItemKey.of(Items.APPLE)) < 0);
+            moveToCell(mc, screen, index(menu, AEItemKey.of(Items.COBBLESTONE)));
+        }
+        if (t == 234) {
             shot(mc, "05_tooltip");
+            check("the tooltip counts 64 cobblestone, got " + menu.getStoredCount(AEItemKey.of(Items.COBBLESTONE)),
+                    menu.getStoredCount(AEItemKey.of(Items.COBBLESTONE)) == 64);
             move(mc, 0, 0);
             press(screen, "gui.ae2tidy.forget.never");
         }
         if (t == 245) {
             check("after a time, got " + menu.getForgetMode(), menu.getForgetMode() == ForgetMode.AFTER_TIME);
             shot(mc, "06_after_time");
+            shiftClick(mc, menu, 10);
             press(screen, "gui.ae2tidy.forget.after_time");
         }
         if (t == 249) check("switching to at once asks first", false);
         if (t == 260) {
             check("cancel kept the mode", menu.getForgetMode() == ForgetMode.AFTER_TIME);
+            // Forgotten only after five minutes, had it been added.
+            check("a shift-click added nothing while forgetting", index(menu, AEItemKey.of(Items.CLAY_BALL)) < 0);
             press(screen, "gui.ae2tidy.forget.after_time");
         }
         if (t == 285) {
             check("forget at once removed the absent ones, got " + menu.getMemoryEntries(),
                     menu.getForgetMode() == ForgetMode.IMMEDIATELY && menu.getMemoryEntries().size() == 3);
             shot(mc, "08_at_once");
-            press(screen, "gui.ae2tidy.add"); // greyed out
+            check("JEI has no target on the grid while forgetting", screen.gridArea().getWidth() == 0);
+            moveToCell(mc, screen, 5);
         }
-        if (t == 287) {
-            shot(mc, "09_refused");
-            check("the refused button flashes red", red(mc, screen, "gui.ae2tidy.add"));
+        if (t == 292) {
+            shot(mc, "09_forget_hint");
+            move(mc, 0, 0);
         }
         if (t == 300) press(screen, "gui.ae2tidy.forget.immediately");
         if (t == 320) {
             check("back to never", menu.getForgetMode() == ForgetMode.NEVER);
-            press(screen, "gui.ae2tidy.tab.excluded");
+            shiftClick(mc, menu, 9);
         }
-        if (t == 325) {
-            shot(mc, "10_excluded");
-            var slot = menu.getSlots(appeng.menu.SlotSemantics.CONFIG).getFirst();
-            move(mc, screen.getGuiLeft() + slot.x + 8, screen.getGuiTop() + slot.y + 8);
+        if (t == 326) {
+            check("a shift-click on the accepted tab added sand", index(menu, AEItemKey.of(Items.SAND)) >= 0);
+            check("a shift-click on the accepted tab left the excluded slot empty", !config(menu, 1).hasItem());
+            clickEntry(screen, AEItemKey.of(Items.SAND));
         }
         if (t == 330) {
+            check("a click removed the absent sand", index(menu, AEItemKey.of(Items.SAND)) < 0);
+            press(screen, "gui.ae2tidy.tab.excluded");
+            shiftClick(mc, menu, 10);
+        }
+        if (t == 336) {
+            shot(mc, "10_excluded");
+            check("a shift-click on the excluded tab filled a slot", config(menu, 1).getItem().is(Items.CLAY_BALL));
+            var slot = config(menu, 0);
+            move(mc, screen.getGuiLeft() + slot.x + 8, screen.getGuiTop() + slot.y + 8);
+        }
+        if (t == 341) {
             shot(mc, "11_excluded_tooltip");
             check("the excluded count is 5, got " + menu.getExcludedCount(0), menu.getExcludedCount(0) == 5);
             move(mc, 0, 0);
@@ -223,7 +259,7 @@ public final class VisualCheck {
         // Excluded slots are AE2's own: dragging into them is AE2 JEI Integration's job, loaded on request.
         if (t == 565 && ModList.get().isLoaded("ae2jeiintegration")) press(screen, "gui.ae2tidy.tab.excluded");
         if (jeiFrom != null && ModList.get().isLoaded("ae2jeiintegration")) {
-            var slot = menu.getSlots(appeng.menu.SlotSemantics.CONFIG).get(1);
+            var slot = config(menu, 2);
             int tx = screen.getGuiLeft() + slot.x + 8, ty = screen.getGuiTop() + slot.y + 8;
             if (t == 570) move(mc, jeiFrom[0], jeiFrom[1]);
             if (t == 572) button(mc, GLFW.GLFW_PRESS);
@@ -236,6 +272,25 @@ public final class VisualCheck {
                 check("a drag from JEI filled an excluded slot, got " + slot.getItem(), slot.getItem().is(jeiItem.getItem()));
                 shot(mc, "18_jei_excluded");
             }
+        }
+        // More entries than the grid shows, scrolled by two rows with the wheel.
+        if (t == 605) {
+            server(mc, player -> BuiltInRegistries.ITEM.stream().skip(1).limit(80)
+                    .forEach(item -> bus.addEntry(AEItemKey.of(item))));
+            press(screen, "gui.ae2tidy.tab.accepted");
+        }
+        if (t == 625) {
+            check("more than 63 entries, got " + menu.getMemoryEntries().size(), menu.getMemoryEntries().size() > 63);
+            int x = screen.getGuiLeft() + 80, y = screen.getGuiTop() + 80;
+            screen.mouseScrolled(x, y, 0, -1);
+            screen.mouseScrolled(x, y, 0, -1);
+        }
+        if (t == 630) {
+            shot(mc, "19_scrolled");
+            var first = menu.slots.stream().filter(s -> s.getClass().getSimpleName().equals("MemorySlot")).findFirst();
+            var expected = menu.getMemoryEntries().get(18).key();
+            check("the wheel scrolled two rows", first.isPresent()
+                    && AEItemKey.of(first.get().getItem()) != null && AEItemKey.of(first.get().getItem()).equals(expected));
         }
     }
 
@@ -313,22 +368,29 @@ public final class VisualCheck {
         if (i >= 0) click(screen, 16 + i % 9 * 18, 37 + i / 9 * 18);
     }
 
+    private static void moveToCell(Minecraft mc, InventoryBusScreen screen, int i) {
+        move(mc, screen.getGuiLeft() + 16 + i % 9 * 18, screen.getGuiTop() + 37 + i / 9 * 18);
+    }
+
+    private static net.minecraft.world.inventory.Slot config(InventoryBusMenu menu, int i) {
+        return menu.getSlots(appeng.menu.SlotSemantics.CONFIG).get(i);
+    }
+
+    /** A shift-click on a slot of the player's inventory, sent to the server as the game sends it. */
+    private static void shiftClick(Minecraft mc, InventoryBusMenu menu, int inventorySlot) {
+        for (var slot : menu.slots) {
+            if (slot.container == mc.player.getInventory() && slot.getContainerSlot() == inventorySlot) {
+                mc.gameMode.handleInventoryMouseClick(menu.containerId, slot.index, 0,
+                        net.minecraft.world.inventory.ClickType.QUICK_MOVE, mc.player);
+                return;
+            }
+        }
+        check("a menu slot for inventory slot " + inventorySlot, false);
+    }
+
     private static void click(AbstractContainerScreen<?> screen, int x, int y) {
         screen.mouseClicked(screen.getGuiLeft() + x, screen.getGuiTop() + y, 0);
         screen.mouseReleased(screen.getGuiLeft() + x, screen.getGuiTop() + y, 0);
-    }
-
-    /** Whether the last frame shows red over the button: its corner, clear of the glyph. */
-    private static boolean red(Minecraft mc, AbstractContainerScreen<?> screen, String key) {
-        var widget = widget(screen, key);
-        if (widget == null) return false;
-        double scale = mc.getWindow().getGuiScale();
-        try (var image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
-            // The button shakes sideways by up to 3, so look near its middle.
-            int c = image.getPixelRGBA((int) ((widget.getX() + 5) * scale), (int) ((widget.getY() + 4) * scale));
-            int r = c & 0xFF, g = c >> 8 & 0xFF, b = c >> 16 & 0xFF;
-            return r > g + 40 && r > b + 40;
-        }
     }
 
     @javax.annotation.Nullable

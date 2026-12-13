@@ -25,9 +25,10 @@ few seconds. From then on the network may send more of it there.
 **A new bus accepts nothing**: put the things in the chest once, or add them by hand. Items already in your drives
 do not move by themselves.
 
-* **Add by hand**: with an item in hand, click a cell or the plus button, or drag one from JEI. Right click with a
-  bucket or tank to add its content.
-* **Remove**: click an entry that is not in the chest (it looks faded), then the cross button.
+* **Add by hand**: with an item in hand, click any cell, shift-click an item in your inventory, or drag one from
+  JEI. Right click with a bucket or tank to add its content.
+* **Remove**: click an entry that is not in the chest (it looks faded) with an empty hand. An entry that is in the
+  chest stays.
 * **Prune**: the bin button removes every entry that is not in the chest.
 
 ## Forgetting
@@ -40,7 +41,7 @@ The button under the access mode, on the left, changes what happens to an entry 
 | Clock | Forget after | An entry goes after it has been out of the chest for a while. The button below sets how long: 30 seconds, 1 minute or 5 minutes (default). |
 | Bolt | Forget at once | An entry goes as soon as it leaves the chest. Asks first if some entries are not in the chest. |
 
-While the bus forgets, you cannot add by hand.
+While the bus forgets, you cannot add by hand, and the empty cells are darker.
 
 Nothing is forgotten while the chest is broken or in an unloaded area. After the chest is replaced, or the world
 loads, entries that are not in it are kept until they have been seen in it again. A wait starts again from zero
@@ -52,8 +53,8 @@ it.
 ## The Excluded tab
 
 The tab with the barrier icon. What you set in these slots never enters the chest, is never taken out of it by
-the network and does not show in terminals, even when it is already in the chest. Hover a slot to see how many are
-in there. Excluding a thing also removes it from the accepted list.
+the network and does not show in terminals, even when it is already in the chest. Click a slot with an item, or
+shift-click one in your inventory, to exclude it. Hover a slot to see how many are in there. Excluding a thing also removes it from the accepted list.
 
 Dragging from JEI into these slots needs the AE2 JEI Integration mod, as with AE2's own storage bus.
 

@@ -12,9 +12,10 @@ other block a storage bus works with. Items, fluids and, with Applied Mekanistic
 Everything that shows up in the chest is remembered, however it got there. From then on the network may send
 more of it there. **A new bus accepts nothing**: put the things in the chest once, or add them by hand.
 
-- **Add by hand**: click a cell, or the plus button, with an item in hand, or drag one from JEI. Right click
-  with a bucket or tank to add its content.
-- **Remove**: click an entry that is not in the chest (it looks faded), then the cross button.
+- **Add by hand**: click any cell with an item in hand, shift-click an item in your inventory, or drag one
+  from JEI. Right click with a bucket or tank to add its content.
+- **Remove**: click an entry that is not in the chest (it looks faded) with an empty hand. An entry that is in
+  the chest stays.
 - **Prune** (bin button): removes every entry that is not in the chest.
 
 The bus learns on its own schedule, a few seconds at most. Items already in your drives do not move by
@@ -30,7 +31,7 @@ The top button after the access mode cycles through:
 | Forget after (clock) | An entry goes after it has been out of the chest for 30 seconds, 1 minute or 5 minutes (default). |
 | Forget at once (bolt) | An entry goes as soon as it leaves the chest. Asks first if some entries are not in the chest. |
 
-While the bus forgets, you cannot add by hand.
+While the bus forgets, you cannot add by hand, and the empty cells are darker.
 
 Nothing is forgotten while the chest is broken or in an unloaded area. After the chest is replaced, or the world
 loads, entries that are not in it are kept until they have been seen in it again. Mind that a five minute wait
@@ -41,7 +42,8 @@ Careful with autocrafting and "at once": a craft can take all of an ingredient o
 ## The Excluded tab
 
 Things listed here never enter the chest, are never taken out of it by the network and do not show in terminals,
-even when they are already in it. Hover a slot to see how many are in the chest. Excluding a thing also removes
+even when they are already in it. Click a slot with an item, or shift-click one in your inventory, to exclude
+it. Hover a slot to see how many are in the chest. Excluding a thing also removes
 it from the accepted list. Capacity cards add rows. Dragging from JEI into these slots needs the AE2 JEI
 Integration mod, as with AE2's own storage bus.
 

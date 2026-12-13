@@ -23,6 +23,12 @@
       "left": 8,
       "top": 29,
       "grid": "BREAK_AFTER_9COLS"
+    },
+    "TOOLBOX": {
+      "$comment": "Past the scrollbar, which makes the panel 195 wide",
+      "bottom": 84,
+      "right": -18,
+      "grid": "BREAK_AFTER_3COLS"
     }
   },
   "text": {
@@ -44,9 +50,20 @@
       "height": 20
     },
     "scrollbar": {
-      "left": 170,
+      "left": 175,
       "top": 29,
       "height": 124
+    },
+    "upgrades": {
+      "$comment": "Past the scrollbar, which makes the panel 195 wide",
+      "right": -17,
+      "top": 0
+    },
+    "toolbox": {
+      "right": -17,
+      "bottom": 90,
+      "width": 59,
+      "height": 66
     }
   }
 }

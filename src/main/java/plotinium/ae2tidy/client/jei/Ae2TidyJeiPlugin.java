@@ -50,22 +50,19 @@ public class Ae2TidyJeiPlugin implements IModPlugin {
                     boolean doStart) {
                 var key = key(ingredient.getIngredient());
                 var targets = new ArrayList<Target<I>>();
-                if (key != null) {
-                    for (var area : List.of(screen.gridArea(), screen.addArea())) {
-                        if (area.getWidth() > 0) {
-                            targets.add(new Target<>() {
-                                @Override
-                                public Rect2i getArea() {
-                                    return area;
-                                }
-
-                                @Override
-                                public void accept(I dropped) {
-                                    screen.tryAdd(key);
-                                }
-                            });
+                var area = screen.gridArea();
+                if (key != null && area.getWidth() > 0) {
+                    targets.add(new Target<>() {
+                        @Override
+                        public Rect2i getArea() {
+                            return area;
                         }
-                    }
+
+                        @Override
+                        public void accept(I dropped) {
+                            screen.tryAdd(key);
+                        }
+                    });
                 }
                 return targets;
             }

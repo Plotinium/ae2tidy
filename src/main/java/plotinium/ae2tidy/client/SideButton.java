@@ -12,9 +12,9 @@ import plotinium.ae2tidy.Ae2Tidy;
 /** A button of AE2's left toolbar, showing one of AE2's icons or one of ours, drawn in the same style. */
 class SideButton extends IconButton {
 
-    /** The strip in textures/gui/icons.png, in order. */
+    /** The strip in textures/gui/icons.png, in order. The first cell is no longer drawn. */
     enum Glyph {
-        ADD, AFTER_TIME, IMMEDIATELY, SECONDS_30, MINUTE_1, MINUTES_5, EXACT, EXACT_ON, INVALID, INVALID_ON
+        UNUSED, AFTER_TIME, IMMEDIATELY, SECONDS_30, MINUTE_1, MINUTES_5, EXACT, EXACT_ON, INVALID, INVALID_ON
     }
 
     private List<Component> tooltip = List.of();
@@ -22,8 +22,6 @@ class SideButton extends IconButton {
     private Icon icon;
     @Nullable
     private Glyph glyph;
-    private boolean dimmed;
-    private long refusedAt = -1000;
 
     SideButton(Runnable action) {
         super(b -> action.run());
@@ -47,15 +45,6 @@ class SideButton extends IconButton {
         return this;
     }
 
-    /** Greyed out, but still clickable: it has to say no. */
-    void setDimmed(boolean dimmed) {
-        this.dimmed = dimmed;
-    }
-
-    void refuse() {
-        refusedAt = System.currentTimeMillis();
-    }
-
     @Override
     public List<Component> getTooltipMessage() {
         return tooltip;
@@ -69,26 +58,13 @@ class SideButton extends IconButton {
 
     @Override
     public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTicks) {
-        long since = System.currentTimeMillis() - refusedAt;
-        boolean refusing = since < 500;
-        g.pose().pushPose();
-        g.pose().translate(refusing ? (float) Math.sin(since / 25.0) * 3 : 0, 0, 0);
         super.renderWidget(g, mouseX, mouseY, partialTicks);
 
         int y = getY() + 1 + (isHovered() ? 1 : 0);
         if (glyph != null) {
-            var blitter = Blitter.texture(Ae2Tidy.id("textures/gui/icons.png"), 16 * Glyph.values().length, 16)
-                    .src(16 * glyph.ordinal(), 0, 16, 16);
-            if (dimmed) {
-                blitter.opacity(0.4f);
-            }
-            blitter.dest(getX(), y).zOffset(3).blit(g);
+            Blitter.texture(Ae2Tidy.id("textures/gui/icons.png"), 16 * Glyph.values().length, 16)
+                    .src(16 * glyph.ordinal(), 0, 16, 16)
+                    .dest(getX(), y).zOffset(3).blit(g);
         }
-        if (refusing) {
-            // Over the button, whose background and icon are drawn above the screen.
-            g.pose().translate(0, 0, 10);
-            g.fill(getX(), y - 1, getX() + 16, y + 16, 0x99E03030);
-        }
-        g.pose().popPose();
     }
 }

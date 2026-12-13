@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Settings;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.util.IConfigManager;
 import appeng.core.definitions.AEItems;
@@ -18,7 +19,9 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import plotinium.ae2tidy.Ae2Tidy;
 import plotinium.ae2tidy.Ae2TidyConfig;
@@ -41,6 +44,7 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
     private static final String ACTION_FORGET_MODE = "forgetMode";
     private static final String ACTION_CONFIRM_IMMEDIATELY = "confirmForgetImmediately";
     private static final String ACTION_FORGET_DELAY = "forgetDelay";
+    private static final String ACTION_SHOW_EXCLUDED = "showExcluded";
     /** Most bytes of keys in one part of the accepted list sent to the client. */
     private static final int LIST_CHUNK_BYTES = 256 * 1024;
     private static final int LIST_RESEND_TICKS = 10;
@@ -62,11 +66,18 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
     public int absentCount;
     @GuiSync(26)
     public ExcludedCounts excludedCounts = new ExcludedCounts(List.of());
+    @GuiSync(27)
+    public StoredCount storedCount = new StoredCount(null, 0);
 
     /** Server: the memory version last sent to this player. */
     private int sentMemoryVersion = -1;
     private int ticksSinceListSent;
     private boolean listUrgent;
+    /** Server: whether the screen shows the excluded tab, which decides where a shift-click goes. */
+    private boolean excludedShown;
+    /** Server: the entry the player points at, whose amount in the chest is synchronised. */
+    @Nullable
+    private AEKey hovered;
     /** Client: the accepted list, and the parts of it still arriving. */
     private List<BusMemory.View> memoryEntries = List.of();
     @Nullable
@@ -79,6 +90,7 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
         registerClientAction(ACTION_FORGET_MODE, String.class, this::setForgetModeByName);
         registerClientAction(ACTION_CONFIRM_IMMEDIATELY, this::confirmForgetImmediately);
         registerClientAction(ACTION_FORGET_DELAY, Integer.class, this::setForgetDelayFromClient);
+        registerClientAction(ACTION_SHOW_EXCLUDED, Boolean.class, this::showExcluded);
     }
 
     @Override
@@ -132,6 +144,35 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
         if (!counts.equals(excludedCounts.counts())) {
             this.excludedCounts = new ExcludedCounts(counts);
         }
+        var stored = new StoredCount(hovered, hovered == null ? 0 : part.getAmountInChest(hovered));
+        if (!stored.equals(storedCount)) {
+            this.storedCount = stored;
+        }
+    }
+
+    /**
+     * On the accepted tab, a shift-click from the inventory adds the item to the accepted list (only in the never
+     * forget mode) unless an upgrade slot takes it, where AE2 would fill a free excluded slot. On the excluded tab AE2
+     * does as usual.
+     */
+    @Override
+    public ItemStack quickMoveStack(Player player, int idx) {
+        if (isServerSide() && !excludedShown && idx >= 0 && idx < slots.size()) {
+            var slot = slots.get(idx);
+            var stack = slot.getItem();
+            if (isPlayerSideSlot(slot) && !stack.isEmpty() && slot.mayPickup(player)
+                    && getQuickMoveDestinationSlots(stack, true).isEmpty()) {
+                getHost().addEntry(AEItemKey.of(stack));
+                markListUrgent();
+                return ItemStack.EMPTY;
+            }
+        }
+        return super.quickMoveStack(player, idx);
+    }
+
+    /** Server: the player points at this entry. */
+    void setHovered(AEKey key) {
+        this.hovered = key;
     }
 
     /** Server: the player acted on the list, send the change without waiting. */
@@ -199,6 +240,11 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
         return slot >= 0 && slot < counts.size() ? counts.get(slot) : 0;
     }
 
+    /** How much of this entry is in the chest, or -1 while the server has not answered for it yet. */
+    public long getStoredCount(AEKey key) {
+        return key.equals(storedCount.key()) ? storedCount.amount() : -1;
+    }
+
     public boolean hasFuzzyCard() {
         return hasUpgrade(AEItems.FUZZY_CARD);
     }
@@ -248,16 +294,30 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
 
     /** Adds a key by hand (also one the player does not have). Only in the never forget mode. */
     public void addEntry(AEKey key) {
-        sendKeyAction(true, key);
+        sendKeyAction(MemoryPayloads.KeyAction.Kind.ADD, key);
     }
 
     /** Removes an entry that is not in the chest. */
     public void removeEntry(AEKey key) {
-        sendKeyAction(false, key);
+        sendKeyAction(MemoryPayloads.KeyAction.Kind.REMOVE, key);
     }
 
-    private void sendKeyAction(boolean add, AEKey key) {
-        var payload = new MemoryPayloads.KeyAction(containerId, add, key);
+    /** Asks for the amount in the chest of the entry under the mouse: see {@link #getStoredCount}. */
+    public void hover(AEKey key) {
+        sendKeyAction(MemoryPayloads.KeyAction.Kind.HOVER, key);
+    }
+
+    /** Says which tab the screen shows: a shift-click from the inventory goes to that tab's list. */
+    public void showExcluded(@Nullable Boolean shown) {
+        if (isClientSide()) {
+            sendClientAction(ACTION_SHOW_EXCLUDED, shown);
+        } else if (shown != null && stillValid(getPlayer())) {
+            excludedShown = shown;
+        }
+    }
+
+    private void sendKeyAction(MemoryPayloads.KeyAction.Kind kind, AEKey key) {
+        var payload = new MemoryPayloads.KeyAction(containerId, kind, key);
         if (isClientSide()) {
             PacketDistributor.sendToServer(payload);
         } else {
@@ -276,6 +336,19 @@ public class InventoryBusMenu extends UpgradeableMenu<InventoryBusPart> {
     private void setForgetDelayFromClient(@Nullable Integer seconds) {
         if (seconds != null && stillValid(getPlayer())) {
             getHost().setForgetDelay(seconds);
+        }
+    }
+
+    /** How much of one entry is in the chest. */
+    public record StoredCount(@Nullable AEKey key, long amount) implements PacketWritable {
+        public StoredCount(RegistryFriendlyByteBuf buf) {
+            this(AEKey.readOptionalKey(buf), buf.readVarLong());
+        }
+
+        @Override
+        public void writeToPacket(RegistryFriendlyByteBuf data) {
+            AEKey.writeOptionalKey(data, key);
+            data.writeVarLong(amount);
         }
     }
 
