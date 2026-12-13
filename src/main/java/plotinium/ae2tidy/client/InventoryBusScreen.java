@@ -170,7 +170,7 @@ public class InventoryBusScreen extends UpgradeableScreen<InventoryBusMenu> {
         var mode = menu.getForgetMode().name().toLowerCase(Locale.ROOT);
         forget.setVisibility(accepted);
         switch (menu.getForgetMode()) {
-            case NEVER -> forget.show(SideButton.Glyph.NEVER);
+            case NEVER -> forget.show(Icon.LOCKED);
             case AFTER_TIME -> forget.show(SideButton.Glyph.AFTER_TIME);
             case IMMEDIATELY -> forget.show(SideButton.Glyph.IMMEDIATELY);
         }

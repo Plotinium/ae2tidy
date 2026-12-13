@@ -84,10 +84,10 @@ public final class PatternTools {
     }
 
     private void describe() {
-        exactButton.mark(exact);
+        exactButton.show(exact ? SideButton.Glyph.EXACT_ON : SideButton.Glyph.EXACT);
         exactButton.describe(InventoryBusScreen.text("patterns.exact"),
                 InventoryBusScreen.text(exact ? "patterns.exact.on" : "patterns.exact.off"));
-        invalidButton.mark(invalid);
+        invalidButton.show(invalid ? SideButton.Glyph.INVALID_ON : SideButton.Glyph.INVALID);
         invalidButton.describe(InventoryBusScreen.text("patterns.invalid"),
                 InventoryBusScreen.text(invalid ? "patterns.invalid.on" : "patterns.invalid.off"));
     }
