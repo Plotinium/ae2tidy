@@ -52,7 +52,7 @@ import plotinium.ae2tidy.part.InventoryBusPart;
 public final class VisualCheck {
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     private static boolean ok = true;
-    private static int boot, t;
+    private static int boot, t, guideAt;
     private static InventoryBusPart bus;
     private static BlockPos chestPos;
     private static int[] jeiFrom;
@@ -88,7 +88,8 @@ public final class VisualCheck {
         if (t == 105) server(mc, player -> bus.onUseWithoutItem(player, Vec3.ZERO));
         if (t < 140) return;
         if (t > 610) {
-            if (PatternVisualCheck.tick(mc)) finish(mc);
+            if (guideAt > 0) guide(mc);
+            else if (PatternVisualCheck.tick(mc)) guideAt = t;
             else if (t > 2000) {
                 check("the pattern part finished in time", false);
                 finish(mc);
@@ -235,6 +236,26 @@ public final class VisualCheck {
                 check("a drag from JEI filled an excluded slot, got " + slot.getItem(), slot.getItem().is(jeiItem.getItem()));
                 shot(mc, "18_jei_excluded");
             }
+        }
+    }
+
+    /** Both pages in AE2's guide, and the bus item leading to its own (that is what holding G uses). */
+    private static void guide(Minecraft mc) {
+        var id = appeng.core.AppEng.makeId("guide");
+        var page = Ae2Tidy.id("inventory-bus.md");
+        if (t == guideAt + 1) {
+            var found = guideme.Guides.getById(id).getIndex(guideme.indices.ItemIndex.class)
+                    .get(Ae2Tidy.id("inventory_bus"));
+            check("the bus item leads to its guide page, got " + found, found != null && found.pageId().equals(page));
+            guideme.GuidesCommon.openGuide(mc.player, id, guideme.PageAnchor.page(page));
+        }
+        if (t == guideAt + 20) {
+            shot(mc, "30_guide_bus");
+            guideme.GuidesCommon.openGuide(mc.player, id, guideme.PageAnchor.page(Ae2Tidy.id("pattern-terminals.md")));
+        }
+        if (t == guideAt + 40) {
+            shot(mc, "31_guide_patterns");
+            finish(mc);
         }
     }
 

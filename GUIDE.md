@@ -1,5 +1,7 @@
 # ME Inventory Storage Bus
 
+The same is in game, in AE2's guide: hover the bus and hold G.
+
 A storage bus that remembers what goes into the chest it faces, and then only lets those things in.
 
 Craft it from an ME Storage Bus and an Engineering Processor. Place it on a cable, facing a chest, tank or any
