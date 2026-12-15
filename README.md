@@ -1,6 +1,6 @@
 # AE2 Tidy
 
-An addon for [Applied Energistics 2](https://github.com/AppliedEnergistics/Applied-Energistics-2)
+An unofficial addon for [Applied Energistics 2](https://github.com/AppliedEnergistics/Applied-Energistics-2)
 (Minecraft 1.21.1, NeoForge).
 
 It adds the **ME Inventory Storage Bus**: a cable part that remembers what goes into the chest it faces, and
@@ -13,7 +13,7 @@ How to use it: [GUIDE.md](GUIDE.md).
 
 ## Status
 
-In development, not released. Tested on NeoForge 21.1.266 with AE2 19.2.19, with automated tests and a visual
+Beta: not yet tried on a dedicated server. Tested on NeoForge 21.1.266 with AE2 19.2.19, with automated tests and a visual
 check (also with the AE2 Blackout resource pack). The pattern terminal tools are checked on AE2's terminal and on
 ExtendedAE 2.2.44; the wireless terminals have no test of their own. Chemicals of Applied Mekanistics have no automated test.
 
@@ -38,4 +38,5 @@ powershell -File scripts/visual-check.ps1
 
 Code: LGPL 3.0 with [additional terms](LICENSE-ADDITIONAL-TERMS.md). Textures and models: CC BY-NC-SA 3.0.
 
-AE2 Tidy by Plotinium. It contains code and art adapted from Applied Energistics 2.
+AE2 Tidy by Plotinium. It contains code and art adapted from Applied Energistics 2, see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

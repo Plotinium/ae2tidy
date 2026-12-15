@@ -5,6 +5,7 @@
 # AE2TIDY_VISUAL_VISIBLE=1 (in the environment or in a file `.env.local` in the project folder)
 # runs it on your screen instead; 0 or nothing keeps it hidden; any other value stops with a message.
 # If a run is stopped halfway, see scripts/visual-leftovers.ps1 and scripts/visual-clean.ps1.
+$gallery = if ($args -contains '-Gallery') { '-Pgallery' } else { '-Pgallery.off' }
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -22,14 +23,14 @@ if ($shown -notin '', '0', '1') {
 $gradlew = Join-Path $root 'gradlew.bat'
 if ($shown -eq '1') {
   Write-Output 'windows: on your screen (AE2TIDY_VISUAL_VISIBLE=1)'
-  & $gradlew visualCheck --console=plain
+  & $gradlew visualCheck $gallery --console=plain
   exit $LASTEXITCODE
 }
 
 Write-Output 'windows: on a hidden desktop'
 $out = Join-Path ([IO.Path]::GetTempPath()) 'ae2tidy-visual-check.log'
 # -Dae2tidy.hidden marks the Gradle process of this run, so that visual-leftovers.ps1 finds it.
-& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'hidden.ps1') $out $gradlew visualCheck --no-daemon --console=plain '-Dorg.gradle.jvmargs=-Xmx3G -Dae2tidy.hidden=1'
+& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'hidden.ps1') $out $gradlew visualCheck $gallery --no-daemon --console=plain '-Dorg.gradle.jvmargs=-Xmx3G -Dae2tidy.hidden=1'
 $code = $LASTEXITCODE
 if (Test-Path $out) { Get-Content $out -Tail 40 }
 Write-Output 'screenshots:'

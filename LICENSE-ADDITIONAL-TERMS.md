@@ -10,13 +10,9 @@ the GNU General Public License version 3 in `COPYING`), with these additional te
 
 Copyright (c) 2026 Plotinium.
 
-## Code from Applied Energistics 2
-
-Files that say so in their header are adapted from Applied Energistics 2, Copyright (c) AlgorithmX2 and the
-AE2 team, LGPL 3.0.
-
 ## Assets
 
 Textures and models are licensed under CC BY-NC-SA 3.0
-(https://creativecommons.org/licenses/by-nc-sa/3.0/). Those derived from Applied Energistics 2 art are
-Copyright (c) 2013-2020 Ridanisaurus Rid and (c) 2013-2020 AlgorithmX2 and contributors, also CC BY-NC-SA 3.0.
+(https://creativecommons.org/licenses/by-nc-sa/3.0/).
+
+Parts adapted from other projects are listed in `THIRD_PARTY_NOTICES.md`.

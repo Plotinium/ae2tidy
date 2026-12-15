@@ -8,6 +8,13 @@ group = 'plotinium.ae2tidy'
 base { archivesName = 'ae2tidy-neoforge-1.21.1' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+// The licenses travel with the jar.
+tasks.named('jar') {
+    from(['LICENSE', 'COPYING', 'LICENSE-ADDITIONAL-TERMS.md', 'THIRD_PARTY_NOTICES.md']) { into 'META-INF' }
+}
+
+// -Pgallery: the visual check at 1920x1080 without JEI, for the pictures of the mod's page.
+def gallery = providers.gradleProperty('gallery').present
 
 repositories {
     mavenCentral()
@@ -42,7 +49,8 @@ neoForge {
             sourceSet = sourceSets.test
             gameDirectory = project.file('build/visual')
             systemProperty 'ae2tidy.visual', 'true'
-            programArguments.addAll '--width', '1280', '--height', '800'
+            if (gallery) systemProperty 'ae2tidy.gallery', 'true'
+            programArguments.addAll '--width', gallery ? '1920' : '1280', '--height', gallery ? '1080' : '800'
         }
         gameTestServer {
             type = 'gameTestServer'
@@ -67,7 +75,7 @@ dependencies {
     if (project.hasProperty('extendedae')) (extendedAe + extendedAeNeeds).each { runtimeOnly it }
     def asked = gradle.startParameter.taskNames.collect { it.toLowerCase() }
     if (!asked.isEmpty() && asked.every { it.contains('visual') }) {
-        runtimeOnly jei
+        if (!project.hasProperty('gallery')) runtimeOnly jei
         (extendedAe + extendedAeNeeds).each { runtimeOnly it }
         // An extra mod jar for the visual check, such as AE2 JEI Integration, which is on no Maven repository.
         def extra = providers.environmentVariable('AE2TIDY_VISUAL_MOD').orNull
@@ -91,7 +99,7 @@ tasks.register('prepareVisualCheck') {
         dir.mkdirs()
         new File(dir, 'options.txt').text = [
                 'onboardAccessibility:false', 'lang:en_us', 'tutorialStep:none', 'pauseOnLostFocus:false',
-                'guiScale:2', 'fullscreen:false', 'narrator:0', 'soundCategory_master:0.0', 'joinedFirstServer:true',
+                "guiScale:${gallery ? 3 : 2}", 'fullscreen:false', 'narrator:0', 'soundCategory_master:0.0', 'joinedFirstServer:true',
                 'skipMultiplayerWarning:true'].join('\n') + '\n'
         new File(dir, 'resourcepacks').deleteDir()
         if (pack) {

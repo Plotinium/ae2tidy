@@ -1,6 +1,7 @@
 modLoader = "javafml"
 loaderVersion = "[4,)"
 license = "LGPL-3.0-only, assets CC BY-NC-SA 3.0"
+issueTrackerURL = "https://github.com/Plotinium/ae2tidy/issues"
 
 [[mixins]]
 config = "ae2tidy.mixins.json"
@@ -12,6 +13,8 @@ config = "ae2tidy.extendedae.mixins.json"
 modId = "ae2tidy"
 version = "0.1.0"
 displayName = "AE2 Tidy"
+displayURL = "https://github.com/Plotinium/ae2tidy"
+logoFile = "ae2tidy_logo.png"
 authors = "Plotinium"
 credits = "Contains code and art adapted from Applied Energistics 2"
 description = '''
@@ -23,6 +26,13 @@ It also improves the search of the pattern access terminals.
 modId = "neoforge"
 type = "required"
 versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.ae2tidy]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
 ordering = "NONE"
 side = "BOTH"
 

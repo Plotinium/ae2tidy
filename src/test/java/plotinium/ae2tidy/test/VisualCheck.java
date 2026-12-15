@@ -85,8 +85,17 @@ public final class VisualCheck {
         }
         if (mc.player == null) return;
         t++;
-        if (t == 60) server(mc, VisualCheck::build);
+        // The system trims a window with a frame to the size of the screen: without one it gets all of 1920x1080.
+        if (t == 1 && Boolean.getBoolean("ae2tidy.gallery")) {
+            GLFW.glfwSetWindowAttrib(mc.getWindow().getWindow(), GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
+            GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1920, 1080);
+        }
+        if (t == 60) {
+            mc.options.hideGui = Boolean.getBoolean("ae2tidy.gallery");
+            server(mc, VisualCheck::build);
+        }
         if (t == 100) shot(mc, "01_world");
+        if (t == 102) mc.options.hideGui = false;
         if (t == 105) server(mc, player -> bus.onUseWithoutItem(player, Vec3.ZERO));
         if (t < 140) return;
         if (t > 640) {
@@ -209,9 +218,12 @@ public final class VisualCheck {
             check("the excluded count is 5, got " + menu.getExcludedCount(0), menu.getExcludedCount(0) == 5);
             move(mc, 0, 0);
             press(screen, "gui.ae2tidy.tab.accepted");
-            mc.options.languageCode = "it_it";
-            mc.getLanguageManager().setSelected("it_it");
-            mc.reloadResourcePacks();
+            // The pictures of the page stay in English.
+            if (!Boolean.getBoolean("ae2tidy.gallery")) {
+                mc.options.languageCode = "it_it";
+                mc.getLanguageManager().setSelected("it_it");
+                mc.reloadResourcePacks();
+            }
         }
         if (t == 460) {
             shot(mc, "12_accepted_it");
@@ -224,15 +236,13 @@ public final class VisualCheck {
         if (t == 490) shot(mc, "14_at_once_it");
         if (t == 495) press(screen, "gui.ae2tidy.forget.immediately");
         // A real drag from JEI's list into the accepted grid.
-        if (t == 520) {
-            var runtime = Ae2TidyJeiPlugin.runtime;
-            check("JEI runs", runtime != null);
+        if (t == 520 && ModList.get().isLoaded("jei")) {
+            check("JEI runs", Jei.runs());
             var window = mc.getWindow();
             for (int x = window.getGuiScaledWidth() - 10; x > screen.getGuiLeft() + 200 && jeiFrom == null; x -= 6) {
                 for (int y = 30; y < window.getGuiScaledHeight() - 30 && jeiFrom == null; y += 6) {
                     move(mc, x, y);
-                    var under = runtime == null ? null
-                            : runtime.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
+                    var under = Jei.underMouse();
                     if (under != null && !under.isEmpty()
                             && index(menu, AEItemKey.of(under)) < 0) {
                         jeiFrom = new int[] { x, y };
@@ -294,6 +304,20 @@ public final class VisualCheck {
         }
     }
 
+    /** Apart, so that this class loads without JEI. */
+    private static final class Jei {
+        static boolean runs() {
+            return Ae2TidyJeiPlugin.runtime != null;
+        }
+
+        @javax.annotation.Nullable
+        static ItemStack underMouse() {
+            var runtime = Ae2TidyJeiPlugin.runtime;
+            return runtime == null ? null
+                    : runtime.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
+        }
+    }
+
     /** Both pages in AE2's guide, and the bus item leading to its own (that is what holding G uses). */
     private static void guide(Minecraft mc) {
         var id = appeng.core.AppEng.makeId("guide");
@@ -330,6 +354,7 @@ public final class VisualCheck {
         var level = player.serverLevel();
         BlockPos cable = player.blockPosition().offset(0, 0, 3);
         chestPos = cable.east();
+        if (Boolean.getBoolean("ae2tidy.gallery")) stage(level, cable);
         level.setBlockAndUpdate(cable.west(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
         level.setBlockAndUpdate(chestPos, Blocks.CHEST.defaultBlockState());
         var chest = (ChestBlockEntity) level.getBlockEntity(chestPos);
@@ -344,6 +369,15 @@ public final class VisualCheck {
         bus = PartHelper.setPart(level, cable, Direction.EAST, null, Ae2Tidy.INVENTORY_BUS.get());
         bus.getConfig().setStack(0, new GenericStack(AEItemKey.of(Items.DIRT), 1));
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(cable));
+    }
+
+    /** A floor and a back wall behind the bus, at noon, so that the picture has no empty horizon. */
+    private static void stage(net.minecraft.server.level.ServerLevel level, BlockPos cable) {
+        level.setDayTime(6000);
+        for (int x = -8; x <= 8; x++) {
+            for (int z = -4; z <= 2; z++) level.setBlockAndUpdate(cable.offset(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState());
+            for (int y = -1; y <= 6; y++) level.setBlockAndUpdate(cable.offset(x, y, 3), Blocks.DEEPSLATE_TILES.defaultBlockState());
+        }
     }
 
     private static void take(ServerPlayer player, Item item) {
@@ -442,6 +476,7 @@ public final class VisualCheck {
     }
 
     private static void shot(Minecraft mc, String name) {
+        mc.getToasts().clear();
         Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> { });
     }
 }

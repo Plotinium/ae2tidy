@@ -17,4 +17,10 @@ To see the screens with a resource pack (a dark theme for AE2, say), set `AE2TID
 its zip before running it. `AE2TIDY_VISUAL_MOD` adds one more mod jar to the client; with AE2 JEI Integration the
 check also drags from JEI into an excluded slot.
 
+For the pictures of the mod's page (1920x1080, English, no JEI):
+
+```
+powershell -File scripts/visual-check.ps1 -Gallery
+```
+
 The screenshots must be looked at: the script only fails when a check inside the client fails.

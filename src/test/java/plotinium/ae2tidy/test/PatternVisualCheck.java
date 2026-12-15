@@ -68,6 +68,11 @@ final class PatternVisualCheck {
     private static void plan(Minecraft mc) {
         STEPS.add(() -> {
             mc.player.closeContainer();
+            // At the bus's scale ExtendedAE's terminal has too few rows for the checks below.
+            if (Boolean.getBoolean("ae2tidy.gallery")) {
+                mc.options.guiScale().set(2);
+                mc.resizeDisplay();
+            }
             // The searches below are in English; the first half of the check leaves the game in Italian.
             mc.options.languageCode = "en_us";
             mc.getLanguageManager().setSelected("en_us");
@@ -354,6 +359,7 @@ final class PatternVisualCheck {
     }
 
     private static void shot(Minecraft mc, String name) {
+        mc.getToasts().clear();
         Screenshot.grab(mc.gameDirectory, prefix + name + ".png", mc.getMainRenderTarget(), c -> { });
     }
 }
