@@ -3,6 +3,8 @@
 An unofficial addon for [Applied Energistics 2](https://github.com/AppliedEnergistics/Applied-Energistics-2)
 (Minecraft 1.21.1, NeoForge).
 
+Small quality-of-life improvements that make Applied Energistics 2 easier to live with.
+
 It adds the **ME Inventory Storage Bus**: a cable part that remembers what goes into the chest it faces, and
 then only lets those things in. No more one bus per few item types to keep a modded chest sorted.
 

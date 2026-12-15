@@ -18,8 +18,8 @@ logoFile = "ae2tidy_logo.png"
 authors = "Plotinium"
 credits = "Contains code and art adapted from Applied Energistics 2"
 description = '''
-An Applied Energistics 2 addon. The ME Inventory Storage Bus remembers what goes into a chest and only lets those things in.
-It also improves the search of the pattern access terminals.
+Small quality-of-life improvements that make Applied Energistics 2 easier to live with.
+Today: the ME Inventory Storage Bus, which remembers what goes into a chest, and a better search in the pattern access terminals.
 '''
 
 [[dependencies.ae2tidy]]
