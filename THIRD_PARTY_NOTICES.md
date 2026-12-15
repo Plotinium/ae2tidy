@@ -14,3 +14,4 @@ Copyright (c) 2013-2020 Ridanisaurus Rid and (c) 2013-2020 AlgorithmX2 and contr
 
 - `src/main/resources/assets/ae2tidy/textures/part/`
 - `src/main/resources/assets/ae2tidy/models/`
+- `src/main/resources/ae2tidy_logo.png`, the logo of the mod, built on the interface block texture
